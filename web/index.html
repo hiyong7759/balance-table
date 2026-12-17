@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>밸런스 테이블</title>
-<meta name="claude:search" content="영양 균형과 맛 시너지로 7일 21끼를 버티는 요리 덱 빌딩 카드 게임. 매 끼 받은 본재료 카드에 양념과 가열기구를 골라 요리를 완성하고, 날씨에 따라 줄어드는 유통기한과 골든타임을 챙겨 목표 점수를 넘긴다. 토마토색 상단 띠와 흰 조리대 위 재료 카드로 된 화면.">
+<meta name="claude:search" content="영양 균형과 맛 시너지로 7일 21끼를 버티는 요리 덱 빌딩 카드 게임. 매일 아침 특색 있는 장바구니 하나를 골라 냉장고를 채우고, 끼니마다 냉장고에서 정해진 개수만큼 재료를 꺼내 양념과 가열기구로 요리를 완성하고, 날씨에 따라 줄어드는 유통기한과 골든타임을 챙겨 목표 점수를 넘긴다. 토마토색 상단 띠와 흰 조리대 위 재료 카드로 된 화면.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -46,6 +46,7 @@ h2{font-size:24px;margin-bottom:10px}
 .card{position:relative;text-align:left;background:var(--tile);border-radius:14px;padding:10px;border:2px solid transparent;min-height:168px;display:flex;flex-direction:column;gap:4px;transition:transform .12s}
 .card:hover{transform:translateY(-2px)}
 .card.on{border-color:var(--tomato);background:light-dark(#fff1ee,#3a211c)}
+.card.off{opacity:.45}
 .card.golden{box-shadow:0 0 0 3px var(--gold) inset}
 .card svg{width:64px;height:64px;align-self:center}
 .card .nm{font-weight:700}
@@ -91,6 +92,7 @@ h2{font-size:24px;margin-bottom:10px}
 .offers{display:grid;gap:10px}
 .offer{text-align:left;background:var(--tile);border-radius:14px;padding:12px 14px;border:2px solid transparent;display:grid;gap:8px}
 .offer:hover{border-color:var(--tomato)}
+.offer .about{color:var(--mute);font-size:14px;flex-basis:100%}
 .offer .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .mini{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border-radius:999px;padding:2px 10px 2px 2px;font-size:14px}
 .mini svg{width:26px;height:26px}

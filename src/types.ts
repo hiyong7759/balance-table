@@ -120,7 +120,11 @@ export interface ValidationResult {
   errors: string[];
 }
 
+// 아침 장보기에 나오는 장바구니 하나. 테마(특색)가 있고 안의 재료는 겹치지 않는다.
 export interface MarketOffer {
+  themeId: string;
+  themeName: string;
+  themeAbout: string;
   ingredients: string[];
   seasoningId?: string;
   cookwareId?: string;
@@ -136,9 +140,7 @@ export interface GameState {
   pantry: PantryItem[];
   seasonings: OwnedSeasoning[];
   cookware: OwnedCookware[];
-  hand: string[];
   dishesThisTurn: DishResult[];
-  mulligansLeft: number;
   history: MealRecord[];
   score: number;
   wasteLog: { day: number; cardIds: string[]; penalty: number }[];

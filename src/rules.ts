@@ -36,9 +36,8 @@ export interface Rules {
     days: number;
     mealsPerDay: number;
     mealNames: string[];
-    handSize: number;
+    takeOutLimit: number;
     maxDishesPerTurn: number;
-    mulligansPerTurn: number;
     skipPenalty: number;
     starterIngredients: string[];
     starterSeasonings: string[];
@@ -55,7 +54,12 @@ export interface Rules {
     severeShortfallDamage: number;
   };
   clear: { targetScore: number };
-  market: { offersPerDay: number; ingredientsPerBundle: number; extraCardChance: number };
+  market: {
+    offersPerDay: number;
+    ingredientsPerBundle: number;
+    extraCardChance: number;
+    themes: { id: string; name: string; about: string; pool: string[]; extras: string[] }[];
+  };
   limits: { minIngredients: number; seasoningUsePerDish: number; cookwareUsePerDish: number };
   validity: {
     rawForbidsNeedsHeat: boolean;

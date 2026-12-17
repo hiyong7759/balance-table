@@ -1,4 +1,5 @@
-// 한 판(7일·21끼)의 진행을 관리한다: 아침 장보기 → 끼니마다 패 받기 → 요리 1개 → 끼니 끝 유통기한 차감
+// 한 판(7일·21끼)의 진행을 관리한다: 아침 장보기(특색 있는 장바구니 3개 중 하나를 냉장고로) → 끼니마다 냉장고에서
+// 정해진 개수까지 골라 꺼내 요리 1개 → 끼니 끝 유통기한 차감
 // → 저녁 뒤 일일 결산(컨디션) → 다음 날 날씨로 갱신 → 7일 뒤 승패 판정. 컨디션이 0이 되면 그 자리에서 끝난다.
 // 화면(CLI)과 AI는 이 함수들만 불러 상태를 바꾸고, 점수와 규칙 판단은 cook.ts에 맡긴다.
 
@@ -71,9 +72,7 @@ export function createGame(data: GameData, seed: number, forecast: DayWeather[])
     pantry: [],
     seasonings: s.starterSeasonings.map((id) => newSeasoning(id, data)),
     cookware: s.starterCookware.map((id) => newCookware(id, data)),
-    hand: [],
     dishesThisTurn: [],
-    mulligansLeft: s.mulligansPerTurn,
     history: [],
     score: 0,
     wasteLog: [],
@@ -90,25 +89,32 @@ export function createGame(data: GameData, seed: number, forecast: DayWeather[])
   return state;
 }
 
-// 하루 시작: 장바구니 후보를 만든다. 양념·도구는 이미 가진 것도 나와서 용량·내구도를 채울 수 있다.
+// 하루 시작: 서로 다른 테마에서 장바구니를 뽑는다. 바구니 안 재료는 테마 목록에서 겹치지 않게 고르고,
+// 테마에 맞는 양념·도구가 하나 붙을 수 있다(양념·도구 구분은 카드 목록에서 찾는다).
 function startDay(state: GameState, data: GameData): void {
   const m = data.rules.market;
-  const ingredientIds = data.catalog.ingredients.map((c) => c.id);
-  state.marketOffers = withRng(state, (rng) => {
-    const offers: MarketOffer[] = [];
-    for (let o = 0; o < m.offersPerDay; o++) {
-      const offer: MarketOffer = { ingredients: Array.from({ length: m.ingredientsPerBundle }, () => rng.pick(ingredientIds)) };
-      if (rng.next() < m.extraCardChance) {
-        if (rng.next() < 0.35) offer.cookwareId = rng.pick(data.catalog.cookware).id;
-        else offer.seasoningId = rng.pick(data.catalog.seasonings).id;
-      }
-      offers.push(offer);
-    }
-    return offers;
-  });
+  state.marketOffers = withRng(state, (rng) =>
+    rng
+      .shuffle(m.themes)
+      .slice(0, m.offersPerDay)
+      .map((t) => {
+        const offer: MarketOffer = {
+          themeId: t.id,
+          themeName: t.name,
+          themeAbout: t.about,
+          ingredients: rng.shuffle(t.pool).slice(0, m.ingredientsPerBundle),
+        };
+        if (t.extras.length && rng.next() < m.extraCardChance) {
+          const extra = rng.pick(t.extras);
+          if (data.cookware.has(extra)) offer.cookwareId = extra;
+          else offer.seasoningId = extra;
+        }
+        return offer;
+      }),
+  );
 }
 
-// 장바구니 하나를 덱에 넣는다(null이면 건너뜀). 그다음 첫 끼 패를 받는다.
+// 장바구니 하나를 냉장고에 넣는다(null이면 건너뜀). 그다음 첫 끼를 시작한다.
 export function chooseOffer(state: GameState, index: number | null, data: GameData): void {
   if (phaseOf(state) !== 'market') throw new Error('지금은 장보기 차례가 아니다');
   if (index !== null) {
@@ -119,36 +125,23 @@ export function chooseOffer(state: GameState, index: number | null, data: GameDa
     if (offer.cookwareId) gainCookware(state, offer.cookwareId, data);
   }
   state.marketOffers = null;
-  startTurn(state, data);
+  startTurn(state);
 }
 
-function drawHand(state: GameState, data: GameData): void {
-  state.hand = withRng(state, (rng) => rng.shuffle(state.pantry.map((p) => p.uid)).slice(0, data.rules.session.handSize));
-}
-
-function startTurn(state: GameState, data: GameData): void {
+function startTurn(state: GameState): void {
   state.dishesThisTurn = [];
-  state.mulligansLeft = data.rules.session.mulligansPerTurn;
-  drawHand(state, data);
-}
-
-// 패가 나쁠 때 이번 끼니 첫 요리 전에 한 번 다시 받는다.
-export function mulligan(state: GameState, data: GameData): void {
-  if (phaseOf(state) !== 'cooking') throw new Error('지금은 요리 차례가 아니다');
-  if (state.dishesThisTurn.length > 0) throw new Error('요리를 시작한 뒤에는 패를 바꿀 수 없다');
-  if (state.mulligansLeft <= 0) throw new Error('패 바꾸기 기회를 다 썼다');
-  state.mulligansLeft--;
-  drawHand(state, data);
 }
 
 // 선택을 실제 카드로 바꾼다. 패에 없거나 가지지 않은 카드는 오류.
 export function resolveSelection(state: GameState, sel: DishSelection, data: GameData): DishInput | { errors: string[] } {
   const errors: string[] = [];
   if (new Set(sel.ingredientUids).size !== sel.ingredientUids.length) errors.push('같은 재료 카드를 두 번 고를 수 없다');
+  const limit = data.rules.session.takeOutLimit;
+  if (sel.ingredientUids.length > limit) errors.push(`한 끼에 냉장고에서 ${limit}개까지 꺼낼 수 있다`);
   const ingredients = [];
   for (const uid of sel.ingredientUids) {
     const item = state.pantry.find((p) => p.uid === uid);
-    if (!item || !state.hand.includes(uid)) errors.push(`패에 없는 재료: ${uid}`);
+    if (!item) errors.push(`냉장고에 없는 재료: ${uid}`);
     else ingredients.push({ card: data.ingredient.get(item.cardId)!, dDay: item.dDay });
   }
   if (new Set(sel.seasoningIds).size !== sel.seasoningIds.length) errors.push('같은 양념을 두 번 고를 수 없다');
@@ -181,7 +174,6 @@ export function cook(state: GameState, sel: DishSelection, data: GameData): Cook
   const dish = scoreDish(input, { weather: currentWeather(state), history: state.history }, data);
   const used = new Set(sel.ingredientUids);
   state.pantry = state.pantry.filter((p) => !used.has(p.uid));
-  state.hand = state.hand.filter((uid) => !used.has(uid));
   state.dishesThisTurn.push(dish);
   // 양념 용량·도구 내구도를 깎고, 다 쓴 것은 치운다.
   const lim = data.rules.limits;
@@ -219,7 +211,6 @@ function changeCondition(state: GameState, delta: number, data: GameData): void 
 function gameOver(state: GameState, reason: string): void {
   state.finished = true;
   state.marketOffers = null;
-  state.hand = [];
   state.outcome = { result: 'gameover', reasons: [reason], finalScore: state.score, finalCondition: state.condition };
 }
 
@@ -271,7 +262,6 @@ export function endTurn(state: GameState, data: GameData): TurnSummary {
     Object.assign(summary, { spoiled: spoiled.map((p) => p.cardId), wastePenalty: penalty });
   }
   state.dishesThisTurn = [];
-  state.hand = [];
 
   const finish = () => {
     summary.conditionChange = state.condition - conditionBefore;
@@ -285,7 +275,7 @@ export function endTurn(state: GameState, data: GameData): TurnSummary {
 
   state.mealIndex++;
   if (state.mealIndex < s.mealsPerDay) {
-    startTurn(state, data);
+    startTurn(state);
     return finish();
   }
 
@@ -357,7 +347,7 @@ export function previewDish(state: GameState, sel: DishSelection, data: GameData
   return { valid: false, errors, dishName: null, base, factors: multiplierFactors(multipliers), totalMultiplier: total, expectedScore: Math.round(base * total), multipliers };
 }
 
-export interface HandCardView {
+export interface FridgeItemView {
   index: number;
   uid: string;
   cardId: string;
@@ -382,18 +372,19 @@ export interface StatusView {
   targetScore: number;
   condition: number;
   maxCondition: number;
-  hand: HandCardView[];
+  fridge: FridgeItemView[];
+  takeOutLimit: number;
   goldenCount: number;
   warningCount: number;
 }
 
-// 화면이 한눈에 보여 줄 상태값: 진행도 'Day X / 7 - 아침', 컨디션, 점수, 패의 D-Day와 골든타임·경고 표시.
+// 화면이 한눈에 보여 줄 상태값: 진행도 'Day X / 7 - 아침', 컨디션, 점수, 냉장고 재료의 D-Day와 골든타임·경고 표시(기한 짧은 순).
 export function statusView(state: GameState, data: GameData): StatusView {
   const totalDays = state.forecast.length;
   const day = Math.min(state.dayIndex + 1, totalDays);
   const meal = data.rules.session.mealNames[state.mealIndex] ?? '';
-  const hand = state.hand.map((uid, index) => {
-    const item = state.pantry.find((p) => p.uid === uid)!;
+  const fridge = [...state.pantry].sort((a, b) => a.dDay - b.dDay).map((item, index) => {
+    const uid = item.uid;
     const card = data.ingredient.get(item.cardId)!;
     const st = freshnessState(item.dDay, data.rules.freshness);
     return {
@@ -421,8 +412,9 @@ export function statusView(state: GameState, data: GameData): StatusView {
     targetScore: data.rules.clear.targetScore,
     condition: state.condition,
     maxCondition: data.rules.condition.max,
-    hand,
-    goldenCount: hand.filter((h) => h.golden).length,
-    warningCount: hand.filter((h) => h.warning).length,
+    fridge,
+    takeOutLimit: data.rules.session.takeOutLimit,
+    goldenCount: fridge.filter((h) => h.golden).length,
+    warningCount: fridge.filter((h) => h.warning).length,
   };
 }

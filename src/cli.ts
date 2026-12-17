@@ -9,8 +9,8 @@
 import { createInterface } from 'node:readline';
 import { stdin, stdout } from 'node:process';
 import { loadGameData, type GameData } from './rules.ts';
-import { chooseOffer, cook, createGame, currentWeather, endTurn, mulligan, phaseOf, previewDish, statusView, type DishPreview, type TurnSummary } from './engine.ts';
-import { bestDish } from './solver.ts';
+import { chooseOffer, cook, createGame, currentWeather, endTurn, phaseOf, previewDish, statusView, type DishPreview, type TurnSummary } from './engine.ts';
+import { bestDish, suggestOffer } from './solver.ts';
 import { loadForecast, OpenMeteoProvider, PresetWeatherProvider, describeWeather, todayKst, type WeatherProvider } from './weather.ts';
 import { dailyDecay, dDayLabel } from './freshness.ts';
 import { buildCommentaryInput, generateCommentary, type CommentaryProvider } from './ai/commentary.ts';
@@ -51,8 +51,8 @@ function showState(state: GameState, data: GameData): void {
   const w = currentWeather(state);
   console.log(`\n━━ ${v.progress} | ${describeWeather(w)}`);
   console.log(`   컨디션 ${gauge(v.condition, v.maxCondition)} ${v.condition}/${v.maxCondition} · 점수 ${v.score}/${v.targetScore}`);
-  console.log('패(본재료):');
-  for (const h of v.hand) {
+  console.log(`냉장고(기한 짧은 순, 한 끼에 ${v.takeOutLimit}개까지 꺼낼 수 있음):`);
+  for (const h of v.fridge) {
     const decay = dailyDecay(data.ingredient.get(h.cardId)!, w, data.rules.weatherDecay);
     const mark = h.golden ? ' ★골든타임' : h.warning ? ' ⚠임박/폐기 위험' : '';
     console.log(`  ${h.index + 1}. ${h.name.padEnd(5)} ${h.dDayLabel} (${h.dDay.toFixed(2)}일)${mark} · 오늘 하루 감소 ${decay}일${h.needsHeat ? ' · 익혀야 함' : ''}`);
@@ -62,7 +62,7 @@ function showState(state: GameState, data: GameData): void {
     '도구(내구도·재료 용량): ' +
       state.cookware.map((o, i) => { const c = data.cookware.get(o.id)!; return `${i + 1}.${c.name}(${o.durabilityLeft}회·${c.capacity}개)`; }).join('  '),
   );
-  console.log(`덱 남은 재료 ${state.pantry.length}장`);
+  
 }
 
 function showPreview(p: DishPreview): void {
@@ -113,7 +113,7 @@ function showTurnEnd(state: GameState, s: TurnSummary, data: GameData): void {
 function showMarket(state: GameState, data: GameData): void {
   console.log(`\n══ ${statusView(state, data).progress.replace(/ - .*/, '')} 아침 장보기 | ${describeWeather(currentWeather(state))}`);
   state.marketOffers!.forEach((o, i) => {
-    const items = o.ingredients.map((id) => data.ingredient.get(id)!.name).join(', ');
+    const items = `[${o.themeName}] ` + o.ingredients.map((id) => data.ingredient.get(id)!.name).join(', ');
     const extra = o.seasoningId ? ` + 양념 ${data.seasoning.get(o.seasoningId)!.name}` : o.cookwareId ? ` + 도구 ${data.cookware.get(o.cookwareId)!.name}` : '';
     console.log(`  ${i + 1}. ${items}${extra}`);
   });
@@ -163,26 +163,21 @@ async function interactive(state: GameState, data: GameData, provider: Commentar
         continue;
       }
       showState(state, data);
-      const cmd = (await rl.question('[c]요리 [h]힌트 [p]덱 보기 [m]패 바꾸기 [s]끼니 거르기 [q]그만: ')).trim();
+      const cmd = (await rl.question('[c]요리 [h]힌트 [s]끼니 거르기 [q]그만: ')).trim();
       if (cmd === 'q') break;
       if (cmd === 'p') showPantry(state, data);
       else if (cmd === 'h') {
         const best = bestDish(state, data);
         if (best) showDish(best.dish, data);
-        else console.log('  이 패로는 성립하는 요리가 없다. 패를 바꾸거나 끼니를 거른다.');
-      } else if (cmd === 'm') {
-        try {
-          mulligan(state, data);
-        } catch (e) {
-          console.log(`  ${(e as Error).message}`);
-        }
+        else console.log('  냉장고 재료로는 성립하는 요리가 없다. 끼니를 거른다.');
       } else if (cmd === 's') {
         if ((await rl.question('끼니를 거르면 점수·컨디션 벌점이고 클리어할 수 없다. 정말? (y): ')).trim() === 'y') {
           showTurnEnd(state, endTurn(state, data), data);
         }
       } else if (cmd === 'c') {
         const sel: DishSelection = { ingredientUids: [], seasoningIds: [], cookwareId: '' };
-        sel.ingredientUids = parseNumbers(await rl.question('재료 번호(예: 1 3): ')).map((i) => state.hand[i]).filter(Boolean);
+        const fridge = statusView(state, data).fridge;
+        sel.ingredientUids = parseNumbers(await rl.question('꺼낼 재료 번호(예: 1 3): ')).map((i) => fridge[i]?.uid).filter((u): u is string => Boolean(u));
         showPreview(previewDish(state, sel, data));
         sel.seasoningIds = (await rl.question('양념 글자(예: a c, 없으면 엔터): '))
           .split(/[\s,]+/)
@@ -213,24 +208,18 @@ async function interactive(state: GameState, data: GameData, provider: Commentar
   }
 }
 
-// 자동 플레이: 장보기는 새 양념·도구가 든 바구니, 없으면 첫 바구니. 요리는 가장 점수 높은 조합.
+// 자동 플레이: 장보기는 추천 바구니(냉장고에 모자란 분류를 채우는 것), 요리는 후보 중 가장 점수 높은 조합.
 async function autoplay(state: GameState, data: GameData, provider: CommentaryProvider | null): Promise<void> {
   while (phaseOf(state) !== 'finished') {
     if (phaseOf(state) === 'market') {
       showMarket(state, data);
-      const withExtra = state.marketOffers!.findIndex((o) => o.seasoningId || o.cookwareId);
-      const pick = withExtra >= 0 ? withExtra : 0;
+      const pick = suggestOffer(state, data);
       console.log(`  → ${pick + 1}번 선택`);
       chooseOffer(state, pick, data);
       continue;
     }
     showState(state, data);
-    let best = bestDish(state, data);
-    if (!best && state.mulligansLeft > 0) {
-      console.log('  (패 바꾸기)');
-      mulligan(state, data);
-      best = bestDish(state, data);
-    }
+    const best = bestDish(state, data);
     if (best) {
       showPreview(previewDish(state, best.selection, data));
       const out = cook(state, best.selection, data);

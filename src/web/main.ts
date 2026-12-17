@@ -1,10 +1,11 @@
 // 웹 브라우저에서 플레이하는 화면. 터미널 프로토타입과 같은 룰 엔진(src/engine.ts 등)을 그대로 불러,
+// 아침마다 특색 있는 장바구니 3개 중 하나를 골라 냉장고에 넣고, 끼니마다 냉장고에서 정해진 개수까지 골라 꺼내 요리한다.
 // 카드를 눌러 고르면 확정 전에 예상 점수가 바로 바뀌고, 장보기·일일 결산·결과를 창으로 보여 준다.
 // 화면은 상태(게임 + 고른 카드)로부터 매번 다시 그린다. 진행 중인 판은 브라우저에 저장해 새로고침해도 이어진다.
 
 import { loadGameData } from '../rules.ts';
-import { chooseOffer, cook, createGame, currentWeather, endTurn, mulligan, phaseOf, previewDish, statusView, type TurnSummary } from '../engine.ts';
-import { bestDish } from '../solver.ts';
+import { chooseOffer, cook, createGame, currentWeather, endTurn, phaseOf, previewDish, statusView, type TurnSummary } from '../engine.ts';
+import { bestDish, suggestOffer } from '../solver.ts';
 import { loadForecast, OpenMeteoProvider, PresetWeatherProvider, type WeatherProvider } from '../weather.ts';
 import { dDayLabel, freshnessState, FRESHNESS_LABEL } from '../freshness.ts';
 import type { DailySettlement, DayWeather, GameState, IngredientCard, MarketOffer } from '../types.ts';
@@ -12,7 +13,7 @@ import { NUTRIENT_KEYS } from '../types.ts';
 
 const data = loadGameData();
 const R = data.rules;
-const STORE = 'balance-table:v1';
+const STORE = 'balance-table:v2'; // 장바구니 테마·냉장고 꺼내기 구조로 바뀌어 예전 저장(v1)은 읽지 않는다
 const NUT_LABEL: Record<string, string> = { carb: '탄수화물', protein: '단백질', fat: '지방', fiber: '식이섬유', vitamin: '비타민' };
 const METHOD_LABEL: Record<string, string> = { stirfry: '볶기', boil: '끓이기', bake: '굽기', steam: '찌기', raw: '비가열' };
 const WEATHER_CHOICES: [string, string][] = [
@@ -149,9 +150,11 @@ function header(g: GameState): string {
       <div class="week">${days}</div></header>`;
 }
 
-function handSection(g: GameState): string {
+// 냉장고 전체를 기한 짧은 순으로 보여 주고, 한 끼에 꺼낼 수 있는 개수까지 눌러 고르게 한다.
+function fridgeSection(g: GameState): string {
   const v = statusView(g, data);
-  const cards = v.hand
+  const full = ui.sel.ing.length >= v.takeOutLimit;
+  const cards = v.fridge
     .map((h) => {
       const card = data.ingredient.get(h.cardId)!;
       const on = ui.sel.ing.includes(h.uid);
@@ -161,13 +164,14 @@ function handSection(g: GameState): string {
           ? `<span class="tag warn">${h.dDayLabel} 임박</span>`
           : `<span class="tag">${h.dDayLabel}</span>`;
       const nut = NUTRIENT_KEYS.map((k) => `<i style="height:${Math.max(8, (card.nutrition[k] / 4) * 100)}%" title="${NUT_LABEL[k]} ${card.nutrition[k]}"></i>`).join('');
-      return `<button class="card ${on ? 'on' : ''} ${h.golden ? 'golden' : ''}" data-act="ing" data-id="${esc(h.uid)}" aria-pressed="${on}">
+      return `<button class="card ${on ? 'on' : ''} ${h.golden ? 'golden' : ''} ${full && !on ? 'off' : ''}" data-act="ing" data-id="${esc(h.uid)}" aria-pressed="${on}">
         ${icon(card)}<span class="nm">${esc(card.name)}</span>${badge}${card.needsHeat ? '<span class="tag">익혀야 함</span>' : ''}
         <span class="nut" aria-label="영양">${nut}</span></button>`;
     })
     .join('');
-  return `<section class="sec"><h2>오늘의 패</h2><p class="hint">눌러서 고르기 · 패 안의 재료는 몇 장이든 한 요리에 쓸 수 있고, 도구 용량까지만 들어간다</p>
-    <div class="hand">${cards || '<p>남은 재료가 없다.</p>'}</div></section>`;
+  return `<section class="sec"><h2>냉장고 ${v.fridge.length}칸 · 꺼낸 재료 ${ui.sel.ing.length}/${v.takeOutLimit}</h2>
+    <p class="hint">기한 짧은 순 · 한 끼에 ${v.takeOutLimit}개까지 골라 꺼내고, 꺼낸 재료로 요리한다(도구 용량까지 들어간다) · 오늘 날씨 ${esc(describeDay(currentWeather(g)))}</p>
+    <div class="hand">${cards || '<p>냉장고가 비었다.</p>'}</div></section>`;
 }
 
 function toolsSection(g: GameState): string {
@@ -214,12 +218,11 @@ function counter(g: GameState): string {
       <button class="btn main" data-act="cook" ${p?.valid ? '' : 'disabled'}>요리 완성</button>
       <button class="btn" data-act="hint">추천 조합 담기</button>
       <button class="btn" data-act="clear">비우기</button>
-      <button class="btn" data-act="mull" ${g.mulligansLeft > 0 ? '' : 'disabled'}>패 바꾸기 (${g.mulligansLeft})</button>
       <button class="btn danger" data-act="skip">${ui.confirmSkip ? `정말 거르기 (점수 ${R.session.skipPenalty}, 컨디션 ${R.condition.skipMealDamage})` : '끼니 거르기'}</button>
     </div></aside>`;
 }
 
-function lowerSection(g: GameState): string {
+function lowerSection(g: GameState, withFridge = true): string {
   const pantry = [...g.pantry]
     .sort((a, b) => a.dDay - b.dDay)
     .map((p) => {
@@ -229,7 +232,8 @@ function lowerSection(g: GameState): string {
     })
     .join('');
   const log = ui.log.map((l) => `<li class="${l.cls}">${esc(l.text)}</li>`).join('');
-  return `<section class="sec"><h2>냉장고 (덱 ${g.pantry.length}장)</h2><p class="hint">유통기한 짧은 순 · 오늘 날씨: ${esc(describeDay(currentWeather(g)))}</p><div class="pantry">${pantry}</div></section>
+  const fridge = withFridge ? `<section class="sec"><h2>냉장고 ${g.pantry.length}칸</h2><p class="hint">유통기한 짧은 순 · 오늘 날씨: ${esc(describeDay(currentWeather(g)))}</p><div class="pantry">${pantry}</div></section>` : '';
+  return `${fridge}
     <section class="sec"><h2>기록</h2><ul class="log">${log || '<li>아직 기록이 없다.</li>'}</ul></section>`;
 }
 
@@ -237,21 +241,27 @@ function describeDay(w: DayWeather): string {
   return `${w.tempMinC}~${w.tempMaxC}°C, 습도 ${w.humidityPct}%${w.precipitationMm > 0 ? `, 비 ${w.precipitationMm}mm` : ''}`;
 }
 
-function offerHtml(o: MarketOffer, i: number): string {
+function offerHtml(o: MarketOffer, i: number, recommended: boolean): string {
   const extra = o.seasoningId
     ? `<span class="tag gold">양념 ${esc(data.seasoning.get(o.seasoningId)!.name)} +${data.seasoning.get(o.seasoningId)!.capacity}회</span>`
     : o.cookwareId
       ? `<span class="tag gold">도구 ${esc(data.cookware.get(o.cookwareId)!.name)} (내구 ${data.cookware.get(o.cookwareId)!.durability})</span>`
       : '';
-  return `<button class="offer" data-act="offer" data-id="${i}"><b>장바구니 ${i + 1}</b><span class="row">${o.ingredients.map(miniIng).join('')}</span>${extra ? `<span class="row">${extra}</span>` : ''}</button>`;
+  return `<button class="offer" data-act="offer" data-id="${i}"><span class="row"><b>${esc(o.themeName)}</b>${recommended ? '<span class="tag gold">추천</span>' : ''}<small class="about">${esc(o.themeAbout)}</small></span><span class="row">${o.ingredients.map(miniIng).join('')}</span>${extra ? `<span class="row">${extra}</span>` : ''}</button>`;
+}
+
+function fridgeSummary(g: GameState): string {
+  const labels: [string, string][] = [['grain', '곡물'], ['protein', '단백질'], ['vegetable', '채소'], ['fruit', '과일']];
+  return labels.map(([c, l]) => `${l} ${g.pantry.filter((p) => data.ingredient.get(p.cardId)!.category === c).length}`).join(' · ');
 }
 
 function marketDialog(g: GameState): string {
   const w = currentWeather(g);
+  const rec = suggestOffer(g, data);
   return `<div class="ov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mt">
     <h2 id="mt">Day ${g.dayIndex + 1} 아침 장보기</h2>
-    <p class="lead">장바구니 하나를 골라 냉장고에 넣는다. 오늘 날씨 ${esc(describeDay(w))}. 이미 가진 양념은 횟수가 늘고, 가진 도구는 새것이 된다.</p>
-    <div class="offers">${g.marketOffers!.map(offerHtml).join('')}</div>
+    <p class="lead">특색이 다른 장바구니 중 하나만 골라 냉장고에 넣는다. 오늘 날씨 ${esc(describeDay(w))}. 지금 냉장고: ${esc(fridgeSummary(g))}. 이미 가진 양념은 횟수가 늘고, 가진 도구는 새것이 된다.</p>
+    <div class="offers">${g.marketOffers!.map((o, i) => offerHtml(o, i, i === rec)).join('')}</div>
     <div class="btns" style="margin-top:12px"><button class="btn" data-act="offer" data-id="-1">건너뛰기</button></div></div></div>`;
 }
 
@@ -289,10 +299,11 @@ function setupScreen(): string {
     <main class="band"><div>
       <h2>한 판 규칙</h2>
       <ul class="rules">
-        <li>매 끼 받은 본재료 패에서 재료를 고르고, 양념과 가열기구 하나로 요리 1개를 완성한다.</li>
+        <li>매일 아침 특색이 다른 장바구니 3개 중 하나를 골라 냉장고에 넣는다(바구니 안 재료는 겹치지 않는다).</li>
+        <li>끼니마다 냉장고에서 재료를 ${R.session.takeOutLimit}개까지 골라 꺼내고, 양념과 가열기구 하나로 요리 1개를 완성한다.</li>
         <li>점수 = 영양 기본 점수 × 날씨 × 신선도 × 맛 시너지 × 식단 흐름.</li>
         <li>유통기한은 끼니마다 날씨만큼 줄어든다. D-1 골든타임 재료는 장당 ×${R.freshness.goldenMultiplier}, D-0은 감점, 기한이 지나면 버려지고 벌점.</li>
-        <li>양념은 쓸 때마다 횟수가 줄고, 도구는 내구도가 닳는다. 매일 아침 장보기로 채운다.</li>
+        <li>양념은 쓸 때마다 횟수가 줄고, 도구는 내구도가 닳는다. 장바구니에 붙어 오는 양념·도구로 채운다.</li>
         <li>저녁 뒤 일일 결산에서 하루 영양 균형으로 컨디션이 오르내린다. 컨디션 0이면 즉시 게임 오버.</li>
         <li>7일 뒤 ${R.clear.targetScore}점 이상이면 클리어.</li>
       </ul></div>
@@ -319,7 +330,7 @@ function render(): void {
   else if (phase === 'market') dialog = marketDialog(g);
   const body =
     phase === 'cooking'
-      ? `<div>${handSection(g)}${toolsSection(g)}${lowerSection(g)}</div><div>${counter(g)}</div>`
+      ? `<div>${fridgeSection(g)}${toolsSection(g)}${lowerSection(g, false)}</div><div>${counter(g)}</div>`
       : `<div>${lowerSection(g)}</div><div>${g.finished ? `<aside class="counter"><h2>판 종료</h2><p>${esc(ui.weatherNote)}</p><div class="btns"><button class="btn main" data-act="new">새 판 시작</button><button class="btn" data-act="result">결과 다시 보기</button></div></aside>` : ''}</div>`;
   app.innerHTML = `${header(g)}<main class="band">${body}</main><footer>${esc(ui.weatherNote)} · 시드 ${g.seed}</footer>${dialog}`;
   app.querySelector<HTMLElement>('.dlg button')?.focus({ preventScroll: true });
@@ -378,17 +389,17 @@ function act(kind: string, id: string): void {
   }
   if (kind !== 'skip') ui.confirmSkip = false;
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  if (kind === 'ing') ui.sel.ing = toggle(ui.sel.ing, id);
+  if (kind === 'ing') {
+    if (!ui.sel.ing.includes(id) && ui.sel.ing.length >= R.session.takeOutLimit) return; // 꺼내기 한도
+    ui.sel.ing = toggle(ui.sel.ing, id);
+  }
   else if (kind === 'ses') ui.sel.ses = toggle(ui.sel.ses, id);
   else if (kind === 'cw') ui.sel.cw = ui.sel.cw === id ? '' : id;
   else if (kind === 'clear') ui.sel = { ing: [], ses: [], cw: '' };
   else if (kind === 'hint') {
     const best = bestDish(g, data);
     if (best) ui.sel = { ing: best.selection.ingredientUids, ses: best.selection.seasoningIds, cw: best.selection.cookwareId };
-    else pushLog('bad', '이 패로는 만들 수 있는 요리가 없다. 패를 바꾸거나 끼니를 거른다.');
-  } else if (kind === 'mull') {
-    mulligan(g, data);
-    ui.sel = { ing: [], ses: [], cw: '' };
+    else pushLog('bad', '냉장고 재료로는 만들 수 있는 요리가 없다. 끼니를 거른다.');
   } else if (kind === 'skip') {
     if (!ui.confirmSkip) {
       ui.confirmSkip = true;

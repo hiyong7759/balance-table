@@ -1,16 +1,15 @@
 {
   "about": "룰 엔진이 읽는 게임 규칙 전부. 숫자를 바꾸면 코드 수정 없이 밸런스가 바뀐다. 따로 근거를 적지 않은 숫자는 게임 밸런스용 시작값이다(근거 없음).",
   "session": {
-    "about": "한 판의 길이와 매 끼 손에 쥐는 카드 수. 한 판은 7일 × 아침·점심·저녁 = 21끼(사용자 결정). 한 끼에 요리 1개를 완성한다(사용자 결정).",
+    "about": "한 판의 길이와 한 끼에 냉장고에서 꺼낼 수 있는 재료 수. 한 판은 7일 × 아침·점심·저녁 = 21끼, 한 끼에 요리 1개(사용자 결정). 끼니마다 냉장고 전체를 보고 정해진 개수까지 직접 골라 꺼내 요리한다(사용자 결정). 꺼내기 한도 4는 밸런스 시작값(근거 없음, 자동 플레이에서 4와 5의 점수 차이는 1% 이내였다, 2026-12-17 측정).",
     "mealsPerDay": 3,
     "mealNames": [
       "아침",
       "점심",
       "저녁"
     ],
-    "handSize": 6,
+    "takeOutLimit": 4,
     "maxDishesPerTurn": 1,
-    "mulligansPerTurn": 1,
     "skipPenalty": -20,
     "starterIngredients": [
       "rice",
@@ -76,14 +75,164 @@
     "severeShortfallDamage": -5
   },
   "clear": {
-    "about": "클리어 조건: 7일(21끼)을 마쳤을 때 목표 점수를 넘으면 클리어(사용자 결정). 컨디션은 승패 조건이 아닌 별도 요소이고, 0이 되면 그 자리에서 게임 오버다. 목표 점수는 자동 플레이(매 끼 최고점 조합만 고르는 방식) 평균 2506점(2026-12-17 측정, 날씨 프리셋 4종 × 시드 4개)보다 조금 높게 잡아, 골든타임·도구 관리까지 챙겨야 넘게 했다.",
-    "targetScore": 2700
+    "about": "클리어 조건: 7일(21끼)을 마쳤을 때 목표 점수를 넘으면 클리어(사용자 결정). 컨디션은 승패 조건이 아닌 별도 요소이고, 0이 되면 그 자리에서 게임 오버다. 목표 점수는 자동 플레이(추천 장바구니를 고르고 매 끼 후보 중 최고점 조합만 고르는 방식) 평균 2182점(2026-12-17 측정, 날씨 프리셋 4종 × 시드 4개, 최저 1827·최고 2620)보다 조금 높게 잡아, 바구니 선택·골든타임·도구 관리까지 챙겨야 넘게 했다.",
+    "targetScore": 2350
   },
   "market": {
-    "about": "덱 빌딩: 매일 아침 첫 끼 전에 장바구니 3개 중 1개를 골라 덱에 넣는다. 재료 묶음이 덱을 채우고, 양념·도구가 섞여 있다. 이미 가진 양념이면 용량을 채우고, 이미 가진 도구면 새것으로 바꿔 내구도가 다시 찬다.",
+    "about": "덱 빌딩 = 장보기: 매일 아침 첫 끼 전에 특색이 다른 장바구니 3개가 무작위로 나오고, 하나만 골라 냉장고에 넣는다(사용자 결정). 하루 3개 바구니는 서로 다른 테마에서 뽑고, 바구니 안에는 같은 재료가 겹치지 않는다(사용자 결정). 바구니마다 테마에 맞는 양념·도구가 하나 붙을 수 있다. 이미 가진 양념이면 횟수가 늘고, 가진 도구면 새것이 된다. 바구니 재료 수 8(테마 목록이 그보다 짧으면 목록 전부)은 자동 플레이에서 끼니를 거르지 않을 만큼 잡은 값이다(2026-12-17 측정, 6장일 때 16판 중 12판에서 재료가 모자라 끼니를 거름).",
     "offersPerDay": 3,
     "ingredientsPerBundle": 8,
-    "extraCardChance": 0.8
+    "extraCardChance": 0.8,
+    "themes": [
+      {
+        "id": "korean_stew",
+        "name": "찌개 장보기",
+        "about": "국물 요리 재료. 오래가는 김치·양파와 두부·돼지고기",
+        "pool": [
+          "kimchi",
+          "tofu",
+          "pork",
+          "onion",
+          "cabbage",
+          "mushroom",
+          "potato",
+          "rice"
+        ],
+        "extras": [
+          "doenjang",
+          "gochujang",
+          "garlic",
+          "pot"
+        ]
+      },
+      {
+        "id": "stirfry",
+        "name": "볶음 장보기",
+        "about": "프라이팬 한 번에 끝내는 밥·달걀·고기·채소",
+        "pool": [
+          "rice",
+          "egg",
+          "pork",
+          "chicken",
+          "onion",
+          "carrot",
+          "mushroom",
+          "tomato",
+          "shrimp"
+        ],
+        "extras": [
+          "olive_oil",
+          "soy",
+          "sugar",
+          "pan"
+        ]
+      },
+      {
+        "id": "fresh_salad",
+        "name": "샐러드 장보기",
+        "about": "불 없이 먹는 생선·두부·잎채소·과일. 빨리 상한다",
+        "pool": [
+          "salmon",
+          "tofu",
+          "cabbage",
+          "spinach",
+          "tomato",
+          "carrot",
+          "apple",
+          "banana",
+          "bread"
+        ],
+        "extras": [
+          "vinegar",
+          "olive_oil",
+          "salt",
+          "board"
+        ]
+      },
+      {
+        "id": "seafood",
+        "name": "바다 장보기",
+        "about": "연어·새우 중심. 점수는 높지만 가장 빨리 상한다",
+        "pool": [
+          "salmon",
+          "shrimp",
+          "rice",
+          "noodle",
+          "spinach",
+          "onion",
+          "tomato"
+        ],
+        "extras": [
+          "vinegar",
+          "butter",
+          "pepper",
+          "steamer"
+        ]
+      },
+      {
+        "id": "roast",
+        "name": "구이 장보기",
+        "about": "굽기 좋은 닭고기·감자·빵과 뿌리채소",
+        "pool": [
+          "chicken",
+          "potato",
+          "bread",
+          "carrot",
+          "onion",
+          "mushroom",
+          "egg"
+        ],
+        "extras": [
+          "butter",
+          "pepper",
+          "salt",
+          "oven"
+        ]
+      },
+      {
+        "id": "thrifty",
+        "name": "알뜰 기본 장보기",
+        "about": "오래가는 기본 재료. 점수는 낮아도 안 버린다",
+        "pool": [
+          "rice",
+          "noodle",
+          "egg",
+          "potato",
+          "onion",
+          "carrot",
+          "kimchi",
+          "cabbage",
+          "apple"
+        ],
+        "extras": [
+          "salt",
+          "soy",
+          "sesame_oil",
+          "sugar"
+        ]
+      },
+      {
+        "id": "greens",
+        "name": "제철 채소·과일 장보기",
+        "about": "비타민·식이섬유를 채우는 채소와 과일",
+        "pool": [
+          "spinach",
+          "cabbage",
+          "tomato",
+          "carrot",
+          "mushroom",
+          "apple",
+          "banana",
+          "onion"
+        ],
+        "extras": [
+          "sesame_oil",
+          "vinegar",
+          "garlic",
+          "steamer"
+        ]
+      }
+    ]
   },
   "limits": {
     "about": "한 요리를 이루는 카드 수 제한. 본재료는 그 끼니 패 안에서 몇 장이든 쓸 수 있고(사용자 결정), 가열기구의 용량만큼만 넣을 수 있다. 양념도 가진 것 중 몇 개든 넣을 수 있고, 넣을 때마다 용량이 1씩 준다.",
