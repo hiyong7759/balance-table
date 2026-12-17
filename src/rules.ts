@@ -58,9 +58,9 @@ export interface Rules {
     severeShortfallCoverage: number;
     severeShortfallDamage: number;
   };
-  clear: { requireEveryMeal: boolean; targetScore: number; minFinalCondition: number };
+  clear: { targetScore: number };
   market: { offersPerDay: number; ingredientsPerBundle: number; extraCardChance: number };
-  limits: { minIngredients: number; maxIngredients: number; maxSeasonings: number; cookwareCount: number };
+  limits: { minIngredients: number; seasoningUsePerDish: number; cookwareUsePerDish: number };
   validity: {
     rawForbidsNeedsHeat: boolean;
     methodRequirements: { method: CookMethod; anyOf: string[]; reason: string }[];

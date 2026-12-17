@@ -70,8 +70,7 @@ export function validateDish(dish: DishInput, data: GameData): ValidationResult 
   const errors: string[] = [];
   const n = dish.ingredients.length;
   if (n < limits.minIngredients) errors.push(`본재료는 ${limits.minIngredients}개 이상이어야 한다`);
-  if (n > limits.maxIngredients) errors.push(`본재료는 ${limits.maxIngredients}개까지다`);
-  if (dish.seasonings.length > limits.maxSeasonings) errors.push(`양념은 ${limits.maxSeasonings}개까지다`);
+  if (n > dish.cookware.capacity) errors.push(`${dish.cookware.name}에는 본재료를 ${dish.cookware.capacity}개까지 넣을 수 있다`);
   if (new Set(dish.seasonings.map((s) => s.id)).size !== dish.seasonings.length) errors.push('같은 양념을 두 번 고를 수 없다');
 
   for (const i of dish.ingredients) {

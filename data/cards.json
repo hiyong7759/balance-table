@@ -1,47 +1,494 @@
 {
-  "about": "게임에 나오는 모든 카드 목록. 본재료는 먹으면 사라지고 유통기한이 있다. 양념·가열기구는 한 번 가지면 계속 쓴다. 영양 수치는 한 장(1인분)당 0~5 점수로, 실제 영양성분표 값이 아니라 게임용 상대값이다(근거 없음).",
+  "about": "게임에 나오는 모든 카드 목록. 본재료는 먹으면 사라지고 유통기한이 있다. 양념은 용량(capacity: 요리에 넣을 수 있는 횟수)이 있어 다 쓰면 없어진다. 가열기구는 내구도(durability: 쓸 수 있는 횟수, 0이 되면 망가짐)와 용량(capacity: 한 번에 넣을 수 있는 본재료 수)이 있다(사용자 결정). 영양 수치는 한 장(1인분)당 0~5 점수로, 실제 영양성분표 값이 아니라 게임용 상대값이다. 용량·내구도 숫자도 밸런스 시작값이다(근거 없음).",
   "ingredients": [
-    { "id": "rice", "name": "밥", "category": "grain", "tags": ["starch"], "needsHeat": false, "shelfLifeDays": 5, "perishability": 0.3, "nutrition": { "carb": 4, "protein": 0.5, "fat": 0, "fiber": 0.5, "vitamin": 0 } },
-    { "id": "noodle", "name": "국수", "category": "grain", "tags": ["starch", "noodle"], "needsHeat": true, "shelfLifeDays": 10, "perishability": 0.2, "nutrition": { "carb": 4, "protein": 1, "fat": 0, "fiber": 0.5, "vitamin": 0 } },
-    { "id": "bread", "name": "식빵", "category": "grain", "tags": ["starch", "bakery"], "needsHeat": false, "shelfLifeDays": 4, "perishability": 0.5, "nutrition": { "carb": 3.5, "protein": 1, "fat": 0.5, "fiber": 0.5, "vitamin": 0 } },
-    { "id": "potato", "name": "감자", "category": "grain", "tags": ["starch", "root"], "needsHeat": true, "shelfLifeDays": 14, "perishability": 0.3, "nutrition": { "carb": 3, "protein": 0.5, "fat": 0, "fiber": 1.5, "vitamin": 1.5 } },
-
-    { "id": "chicken", "name": "닭고기", "category": "protein", "tags": ["meat", "poultry"], "needsHeat": true, "shelfLifeDays": 2, "perishability": 0.9, "nutrition": { "carb": 0, "protein": 4, "fat": 1, "fiber": 0, "vitamin": 0.5 } },
-    { "id": "pork", "name": "돼지고기", "category": "protein", "tags": ["meat"], "needsHeat": true, "shelfLifeDays": 3, "perishability": 0.85, "nutrition": { "carb": 0, "protein": 3.5, "fat": 2.5, "fiber": 0, "vitamin": 0.5 } },
-    { "id": "egg", "name": "달걀", "category": "protein", "tags": ["egg"], "needsHeat": true, "shelfLifeDays": 14, "perishability": 0.4, "nutrition": { "carb": 0, "protein": 2.5, "fat": 1.5, "fiber": 0, "vitamin": 1 } },
-    { "id": "tofu", "name": "두부", "category": "protein", "tags": ["soy"], "needsHeat": false, "shelfLifeDays": 4, "perishability": 0.7, "nutrition": { "carb": 0.5, "protein": 3, "fat": 1, "fiber": 0.5, "vitamin": 0.5 } },
-    { "id": "salmon", "name": "연어", "category": "protein", "tags": ["seafood", "fish"], "needsHeat": false, "shelfLifeDays": 2, "perishability": 0.95, "nutrition": { "carb": 0, "protein": 3.5, "fat": 2, "fiber": 0, "vitamin": 1.5 } },
-    { "id": "shrimp", "name": "새우", "category": "protein", "tags": ["seafood"], "needsHeat": true, "shelfLifeDays": 2, "perishability": 0.95, "nutrition": { "carb": 0, "protein": 3.5, "fat": 0.5, "fiber": 0, "vitamin": 0.5 } },
-
-    { "id": "cabbage", "name": "배추", "category": "vegetable", "tags": ["leafy"], "needsHeat": false, "shelfLifeDays": 10, "perishability": 0.4, "nutrition": { "carb": 0.5, "protein": 0.5, "fat": 0, "fiber": 2, "vitamin": 2 } },
-    { "id": "spinach", "name": "시금치", "category": "vegetable", "tags": ["leafy"], "needsHeat": false, "shelfLifeDays": 3, "perishability": 0.8, "nutrition": { "carb": 0.5, "protein": 0.5, "fat": 0, "fiber": 2, "vitamin": 3 } },
-    { "id": "onion", "name": "양파", "category": "vegetable", "tags": ["aromatic"], "needsHeat": false, "shelfLifeDays": 30, "perishability": 0.1, "nutrition": { "carb": 1, "protein": 0, "fat": 0, "fiber": 1, "vitamin": 1 } },
-    { "id": "tomato", "name": "토마토", "category": "vegetable", "tags": ["acidic"], "needsHeat": false, "shelfLifeDays": 5, "perishability": 0.6, "nutrition": { "carb": 1, "protein": 0, "fat": 0, "fiber": 1, "vitamin": 2.5 } },
-    { "id": "carrot", "name": "당근", "category": "vegetable", "tags": ["root"], "needsHeat": false, "shelfLifeDays": 14, "perishability": 0.3, "nutrition": { "carb": 1, "protein": 0, "fat": 0, "fiber": 1.5, "vitamin": 2.5 } },
-    { "id": "mushroom", "name": "버섯", "category": "vegetable", "tags": ["fungi", "umami"], "needsHeat": true, "shelfLifeDays": 4, "perishability": 0.7, "nutrition": { "carb": 0.5, "protein": 1, "fat": 0, "fiber": 1.5, "vitamin": 1.5 } },
-    { "id": "kimchi", "name": "김치", "category": "vegetable", "tags": ["fermented", "leafy"], "needsHeat": false, "shelfLifeDays": 30, "perishability": 0.1, "nutrition": { "carb": 0.5, "protein": 0.5, "fat": 0, "fiber": 2, "vitamin": 1.5 } },
-
-    { "id": "apple", "name": "사과", "category": "fruit", "tags": ["sweet"], "needsHeat": false, "shelfLifeDays": 14, "perishability": 0.3, "nutrition": { "carb": 2, "protein": 0, "fat": 0, "fiber": 1.5, "vitamin": 1.5 } },
-    { "id": "banana", "name": "바나나", "category": "fruit", "tags": ["sweet"], "needsHeat": false, "shelfLifeDays": 4, "perishability": 0.7, "nutrition": { "carb": 2.5, "protein": 0.5, "fat": 0, "fiber": 1, "vitamin": 1 } }
+    {
+      "id": "rice",
+      "name": "밥",
+      "category": "grain",
+      "tags": [
+        "starch"
+      ],
+      "needsHeat": false,
+      "shelfLifeDays": 5,
+      "perishability": 0.3,
+      "nutrition": {
+        "carb": 4,
+        "protein": 0.5,
+        "fat": 0,
+        "fiber": 0.5,
+        "vitamin": 0
+      }
+    },
+    {
+      "id": "noodle",
+      "name": "국수",
+      "category": "grain",
+      "tags": [
+        "starch",
+        "noodle"
+      ],
+      "needsHeat": true,
+      "shelfLifeDays": 10,
+      "perishability": 0.2,
+      "nutrition": {
+        "carb": 4,
+        "protein": 1,
+        "fat": 0,
+        "fiber": 0.5,
+        "vitamin": 0
+      }
+    },
+    {
+      "id": "bread",
+      "name": "식빵",
+      "category": "grain",
+      "tags": [
+        "starch",
+        "bakery"
+      ],
+      "needsHeat": false,
+      "shelfLifeDays": 4,
+      "perishability": 0.5,
+      "nutrition": {
+        "carb": 3.5,
+        "protein": 1,
+        "fat": 0.5,
+        "fiber": 0.5,
+        "vitamin": 0
+      }
+    },
+    {
+      "id": "potato",
+      "name": "감자",
+      "category": "grain",
+      "tags": [
+        "starch",
+        "root"
+      ],
+      "needsHeat": true,
+      "shelfLifeDays": 14,
+      "perishability": 0.3,
+      "nutrition": {
+        "carb": 3,
+        "protein": 0.5,
+        "fat": 0,
+        "fiber": 1.5,
+        "vitamin": 1.5
+      }
+    },
+    {
+      "id": "chicken",
+      "name": "닭고기",
+      "category": "protein",
+      "tags": [
+        "meat",
+        "poultry"
+      ],
+      "needsHeat": true,
+      "shelfLifeDays": 2,
+      "perishability": 0.9,
+      "nutrition": {
+        "carb": 0,
+        "protein": 4,
+        "fat": 1,
+        "fiber": 0,
+        "vitamin": 0.5
+      }
+    },
+    {
+      "id": "pork",
+      "name": "돼지고기",
+      "category": "protein",
+      "tags": [
+        "meat"
+      ],
+      "needsHeat": true,
+      "shelfLifeDays": 3,
+      "perishability": 0.85,
+      "nutrition": {
+        "carb": 0,
+        "protein": 3.5,
+        "fat": 2.5,
+        "fiber": 0,
+        "vitamin": 0.5
+      }
+    },
+    {
+      "id": "egg",
+      "name": "달걀",
+      "category": "protein",
+      "tags": [
+        "egg"
+      ],
+      "needsHeat": true,
+      "shelfLifeDays": 14,
+      "perishability": 0.4,
+      "nutrition": {
+        "carb": 0,
+        "protein": 2.5,
+        "fat": 1.5,
+        "fiber": 0,
+        "vitamin": 1
+      }
+    },
+    {
+      "id": "tofu",
+      "name": "두부",
+      "category": "protein",
+      "tags": [
+        "soy"
+      ],
+      "needsHeat": false,
+      "shelfLifeDays": 4,
+      "perishability": 0.7,
+      "nutrition": {
+        "carb": 0.5,
+        "protein": 3,
+        "fat": 1,
+        "fiber": 0.5,
+        "vitamin": 0.5
+      }
+    },
+    {
+      "id": "salmon",
+      "name": "연어",
+      "category": "protein",
+      "tags": [
+        "seafood",
+        "fish"
+      ],
+      "needsHeat": false,
+      "shelfLifeDays": 2,
+      "perishability": 0.95,
+      "nutrition": {
+        "carb": 0,
+        "protein": 3.5,
+        "fat": 2,
+        "fiber": 0,
+        "vitamin": 1.5
+      }
+    },
+    {
+      "id": "shrimp",
+      "name": "새우",
+      "category": "protein",
+      "tags": [
+        "seafood"
+      ],
+      "needsHeat": true,
+      "shelfLifeDays": 2,
+      "perishability": 0.95,
+      "nutrition": {
+        "carb": 0,
+        "protein": 3.5,
+        "fat": 0.5,
+        "fiber": 0,
+        "vitamin": 0.5
+      }
+    },
+    {
+      "id": "cabbage",
+      "name": "배추",
+      "category": "vegetable",
+      "tags": [
+        "leafy"
+      ],
+      "needsHeat": false,
+      "shelfLifeDays": 10,
+      "perishability": 0.4,
+      "nutrition": {
+        "carb": 0.5,
+        "protein": 0.5,
+        "fat": 0,
+        "fiber": 2,
+        "vitamin": 2
+      }
+    },
+    {
+      "id": "spinach",
+      "name": "시금치",
+      "category": "vegetable",
+      "tags": [
+        "leafy"
+      ],
+      "needsHeat": false,
+      "shelfLifeDays": 3,
+      "perishability": 0.8,
+      "nutrition": {
+        "carb": 0.5,
+        "protein": 0.5,
+        "fat": 0,
+        "fiber": 2,
+        "vitamin": 3
+      }
+    },
+    {
+      "id": "onion",
+      "name": "양파",
+      "category": "vegetable",
+      "tags": [
+        "aromatic"
+      ],
+      "needsHeat": false,
+      "shelfLifeDays": 30,
+      "perishability": 0.1,
+      "nutrition": {
+        "carb": 1,
+        "protein": 0,
+        "fat": 0,
+        "fiber": 1,
+        "vitamin": 1
+      }
+    },
+    {
+      "id": "tomato",
+      "name": "토마토",
+      "category": "vegetable",
+      "tags": [
+        "acidic"
+      ],
+      "needsHeat": false,
+      "shelfLifeDays": 5,
+      "perishability": 0.6,
+      "nutrition": {
+        "carb": 1,
+        "protein": 0,
+        "fat": 0,
+        "fiber": 1,
+        "vitamin": 2.5
+      }
+    },
+    {
+      "id": "carrot",
+      "name": "당근",
+      "category": "vegetable",
+      "tags": [
+        "root"
+      ],
+      "needsHeat": false,
+      "shelfLifeDays": 14,
+      "perishability": 0.3,
+      "nutrition": {
+        "carb": 1,
+        "protein": 0,
+        "fat": 0,
+        "fiber": 1.5,
+        "vitamin": 2.5
+      }
+    },
+    {
+      "id": "mushroom",
+      "name": "버섯",
+      "category": "vegetable",
+      "tags": [
+        "fungi",
+        "umami"
+      ],
+      "needsHeat": true,
+      "shelfLifeDays": 4,
+      "perishability": 0.7,
+      "nutrition": {
+        "carb": 0.5,
+        "protein": 1,
+        "fat": 0,
+        "fiber": 1.5,
+        "vitamin": 1.5
+      }
+    },
+    {
+      "id": "kimchi",
+      "name": "김치",
+      "category": "vegetable",
+      "tags": [
+        "fermented",
+        "leafy"
+      ],
+      "needsHeat": false,
+      "shelfLifeDays": 30,
+      "perishability": 0.1,
+      "nutrition": {
+        "carb": 0.5,
+        "protein": 0.5,
+        "fat": 0,
+        "fiber": 2,
+        "vitamin": 1.5
+      }
+    },
+    {
+      "id": "apple",
+      "name": "사과",
+      "category": "fruit",
+      "tags": [
+        "sweet"
+      ],
+      "needsHeat": false,
+      "shelfLifeDays": 14,
+      "perishability": 0.3,
+      "nutrition": {
+        "carb": 2,
+        "protein": 0,
+        "fat": 0,
+        "fiber": 1.5,
+        "vitamin": 1.5
+      }
+    },
+    {
+      "id": "banana",
+      "name": "바나나",
+      "category": "fruit",
+      "tags": [
+        "sweet"
+      ],
+      "needsHeat": false,
+      "shelfLifeDays": 4,
+      "perishability": 0.7,
+      "nutrition": {
+        "carb": 2.5,
+        "protein": 0.5,
+        "fat": 0,
+        "fiber": 1,
+        "vitamin": 1
+      }
+    }
   ],
   "seasonings": [
-    { "id": "salt", "name": "소금", "flavors": ["salty"] },
-    { "id": "soy", "name": "간장", "flavors": ["salty", "umami"] },
-    { "id": "doenjang", "name": "된장", "flavors": ["salty", "umami", "fermented"] },
-    { "id": "gochujang", "name": "고추장", "flavors": ["spicy", "sweet", "fermented"] },
-    { "id": "sesame_oil", "name": "참기름", "flavors": ["fat", "nutty"] },
-    { "id": "olive_oil", "name": "올리브유", "flavors": ["fat"] },
-    { "id": "garlic", "name": "다진마늘", "flavors": ["aromatic"] },
-    { "id": "vinegar", "name": "식초", "flavors": ["sour"] },
-    { "id": "sugar", "name": "설탕", "flavors": ["sweet"] },
-    { "id": "pepper", "name": "후추", "flavors": ["spicy", "aromatic"] },
-    { "id": "butter", "name": "버터", "flavors": ["fat", "rich"] }
+    {
+      "id": "salt",
+      "name": "소금",
+      "flavors": [
+        "salty"
+      ],
+      "capacity": 12
+    },
+    {
+      "id": "soy",
+      "name": "간장",
+      "flavors": [
+        "salty",
+        "umami"
+      ],
+      "capacity": 8
+    },
+    {
+      "id": "doenjang",
+      "name": "된장",
+      "flavors": [
+        "salty",
+        "umami",
+        "fermented"
+      ],
+      "capacity": 5
+    },
+    {
+      "id": "gochujang",
+      "name": "고추장",
+      "flavors": [
+        "spicy",
+        "sweet",
+        "fermented"
+      ],
+      "capacity": 5
+    },
+    {
+      "id": "sesame_oil",
+      "name": "참기름",
+      "flavors": [
+        "fat",
+        "nutty"
+      ],
+      "capacity": 6
+    },
+    {
+      "id": "olive_oil",
+      "name": "올리브유",
+      "flavors": [
+        "fat"
+      ],
+      "capacity": 8
+    },
+    {
+      "id": "garlic",
+      "name": "다진마늘",
+      "flavors": [
+        "aromatic"
+      ],
+      "capacity": 5
+    },
+    {
+      "id": "vinegar",
+      "name": "식초",
+      "flavors": [
+        "sour"
+      ],
+      "capacity": 6
+    },
+    {
+      "id": "sugar",
+      "name": "설탕",
+      "flavors": [
+        "sweet"
+      ],
+      "capacity": 10
+    },
+    {
+      "id": "pepper",
+      "name": "후추",
+      "flavors": [
+        "spicy",
+        "aromatic"
+      ],
+      "capacity": 10
+    },
+    {
+      "id": "butter",
+      "name": "버터",
+      "flavors": [
+        "fat",
+        "rich"
+      ],
+      "capacity": 4
+    }
   ],
   "cookware": [
-    { "id": "pan", "name": "프라이팬", "method": "stirfry", "heat": true },
-    { "id": "pot", "name": "냄비", "method": "boil", "heat": true },
-    { "id": "oven", "name": "에어프라이어", "method": "bake", "heat": true },
-    { "id": "steamer", "name": "찜기", "method": "steam", "heat": true },
-    { "id": "board", "name": "도마(비가열)", "method": "raw", "heat": false }
+    {
+      "id": "pan",
+      "name": "프라이팬",
+      "method": "stirfry",
+      "heat": true,
+      "durability": 10,
+      "capacity": 4
+    },
+    {
+      "id": "pot",
+      "name": "냄비",
+      "method": "boil",
+      "heat": true,
+      "durability": 12,
+      "capacity": 6
+    },
+    {
+      "id": "oven",
+      "name": "에어프라이어",
+      "method": "bake",
+      "heat": true,
+      "durability": 7,
+      "capacity": 3
+    },
+    {
+      "id": "steamer",
+      "name": "찜기",
+      "method": "steam",
+      "heat": true,
+      "durability": 8,
+      "capacity": 4
+    },
+    {
+      "id": "board",
+      "name": "도마(비가열)",
+      "method": "raw",
+      "heat": false,
+      "durability": 15,
+      "capacity": 5
+    }
   ]
 }

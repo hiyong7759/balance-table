@@ -57,8 +57,11 @@ function showState(state: GameState, data: GameData): void {
     const mark = h.golden ? ' ★골든타임' : h.warning ? ' ⚠임박/폐기 위험' : '';
     console.log(`  ${h.index + 1}. ${h.name.padEnd(5)} ${h.dDayLabel} (${h.dDay.toFixed(2)}일)${mark} · 오늘 하루 감소 ${decay}일${h.needsHeat ? ' · 익혀야 함' : ''}`);
   }
-  console.log('양념: ' + state.seasonings.map((id, i) => `${String.fromCharCode(97 + i)}.${data.seasoning.get(id)!.name}`).join('  '));
-  console.log('도구: ' + state.cookware.map((id, i) => `${i + 1}.${data.cookware.get(id)!.name}`).join('  '));
+  console.log('양념(남은 횟수): ' + state.seasonings.map((o, i) => `${String.fromCharCode(97 + i)}.${data.seasoning.get(o.id)!.name}(${o.usesLeft})`).join('  '));
+  console.log(
+    '도구(내구도·재료 용량): ' +
+      state.cookware.map((o, i) => { const c = data.cookware.get(o.id)!; return `${i + 1}.${c.name}(${o.durabilityLeft}회·${c.capacity}개)`; }).join('  '),
+  );
   console.log(`덱 남은 재료 ${state.pantry.length}장`);
 }
 
@@ -82,6 +85,7 @@ function showDish(dish: DishResult, data: GameData): void {
 }
 
 async function comment(state: GameState, dish: DishResult, data: GameData, provider: CommentaryProvider | null): Promise<void> {
+  if (!provider) return; // AI는 나중에 붙인다(사용자 결정). 기본 실행은 멘트 없이 엔진만 돈다.
   const c = await generateCommentary(provider, buildCommentaryInput(state, dish, data));
   const tag = (s: 'ai' | 'fallback') => (s === 'ai' ? '' : '·기본');
   console.log(`    🧑‍🍳 "${c.chefLine}"${tag(c.source.chefLine)}  기분: ${c.mood}${tag(c.source.mood)}  별명: ${c.comboNickname}${tag(c.source.comboNickname)}`);
@@ -183,10 +187,10 @@ async function interactive(state: GameState, data: GameData, provider: Commentar
         sel.seasoningIds = (await rl.question('양념 글자(예: a c, 없으면 엔터): '))
           .split(/[\s,]+/)
           .filter(Boolean)
-          .map((ch) => state.seasonings[ch.charCodeAt(0) - 97])
+          .map((ch) => state.seasonings[ch.charCodeAt(0) - 97]?.id)
           .filter(Boolean);
         showPreview(previewDish(state, sel, data));
-        sel.cookwareId = state.cookware[parseNumbers(await rl.question('도구 번호: '))[0]] ?? '';
+        sel.cookwareId = state.cookware[parseNumbers(await rl.question('도구 번호: '))[0]]?.id ?? '';
         const preview = previewDish(state, sel, data);
         showPreview(preview);
         if (!preview.valid) continue;
@@ -197,6 +201,7 @@ async function interactive(state: GameState, data: GameData, provider: Commentar
           continue;
         }
         showDish(out.dish, data);
+        if (out.usedUp.length) console.log(`    🔧 ${out.usedUp.join(', ')}`);
         await comment(state, out.dish, data, provider);
         showTurnEnd(state, endTurn(state, data), data);
       }
@@ -228,8 +233,9 @@ async function autoplay(state: GameState, data: GameData, provider: CommentaryPr
     }
     if (best) {
       showPreview(previewDish(state, best.selection, data));
-      cook(state, best.selection, data);
+      const out = cook(state, best.selection, data);
       showDish(best.dish, data);
+      if (out.ok && out.usedUp.length) console.log(`    🔧 ${out.usedUp.join(', ')}`);
       await comment(state, best.dish, data, provider);
     }
     showTurnEnd(state, endTurn(state, data), data);
@@ -246,7 +252,7 @@ async function main(): Promise<void> {
   );
   console.log(`시드 ${seed} · ${days}일 ${days * data.rules.session.mealsPerDay}끼 · 날씨 출처 ${provider}${errors.length ? ` (실패: ${errors.join('; ')})` : ''}`);
   forecast.forEach((w, i) => console.log(`  Day ${i + 1} ${describeWeather(w)}`));
-  console.log(`목표: 모든 끼니 요리 완성 · 점수 ${data.rules.clear.targetScore} 이상 · 최종 컨디션 ${data.rules.clear.minFinalCondition} 이상 · 컨디션 0이면 즉시 게임 오버`);
+  console.log(`목표: 7일 뒤 점수 ${data.rules.clear.targetScore} 이상이면 클리어 · 컨디션이 0이 되면 즉시 게임 오버`);
 
   const state = createGame(data, seed, forecast);
   const ai = aiProvider();

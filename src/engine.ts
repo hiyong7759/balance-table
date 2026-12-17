@@ -2,7 +2,7 @@
 // → 저녁 뒤 일일 결산(컨디션) → 다음 날 날씨로 갱신 → 7일 뒤 승패 판정. 컨디션이 0이 되면 그 자리에서 끝난다.
 // 화면(CLI)과 AI는 이 함수들만 불러 상태를 바꾸고, 점수와 규칙 판단은 cook.ts에 맡긴다.
 
-import type { DailySettlement, DayWeather, DishResult, DishSelection, FreshnessState, GameState, MarketOffer, MultiplierCategory, PantryItem } from './types.ts';
+import type { DailySettlement, DayWeather, DishResult, DishSelection, FreshnessState, GameState, MarketOffer, MultiplierCategory, OwnedCookware, OwnedSeasoning, PantryItem } from './types.ts';
 import type { GameData } from './rules.ts';
 import { Rng } from './rng.ts';
 import { capMultiplier, freshnessMultipliers, multiplierFactors, nutritionScore, scoreDish, validateDish, type DishInput } from './cook.ts';
@@ -33,6 +33,32 @@ function newItem(state: GameState, cardId: string, data: GameData): PantryItem {
   return { uid: `i${state.nextUid++}`, cardId, dDay: card.shelfLifeDays };
 }
 
+function newSeasoning(id: string, data: GameData): OwnedSeasoning {
+  const card = data.seasoning.get(id);
+  if (!card) throw new Error(`없는 양념 카드: ${id}`);
+  return { id, usesLeft: card.capacity };
+}
+
+function newCookware(id: string, data: GameData): OwnedCookware {
+  const card = data.cookware.get(id);
+  if (!card) throw new Error(`없는 가열기구 카드: ${id}`);
+  return { id, durabilityLeft: card.durability };
+}
+
+// 장보기로 양념을 얻으면: 이미 있으면 용량을 채우고, 없으면 새로 가진다.
+function gainSeasoning(state: GameState, id: string, data: GameData): void {
+  const owned = state.seasonings.find((o) => o.id === id);
+  if (owned) owned.usesLeft += data.seasoning.get(id)!.capacity;
+  else state.seasonings.push(newSeasoning(id, data));
+}
+
+// 장보기로 도구를 얻으면: 이미 있으면 새것으로 바꿔 내구도를 다시 채운다.
+function gainCookware(state: GameState, id: string, data: GameData): void {
+  const owned = state.cookware.find((o) => o.id === id);
+  if (owned) owned.durabilityLeft = data.cookware.get(id)!.durability;
+  else state.cookware.push(newCookware(id, data));
+}
+
 export function createGame(data: GameData, seed: number, forecast: DayWeather[]): GameState {
   if (forecast.length === 0) throw new Error('날씨가 하루치 이상 있어야 한다');
   const s = data.rules.session;
@@ -43,8 +69,8 @@ export function createGame(data: GameData, seed: number, forecast: DayWeather[])
     dayIndex: 0,
     mealIndex: 0,
     pantry: [],
-    seasonings: [...s.starterSeasonings],
-    cookware: [...s.starterCookware],
+    seasonings: s.starterSeasonings.map((id) => newSeasoning(id, data)),
+    cookware: s.starterCookware.map((id) => newCookware(id, data)),
     hand: [],
     dishesThisTurn: [],
     mulligansLeft: s.mulligansPerTurn,
@@ -64,7 +90,7 @@ export function createGame(data: GameData, seed: number, forecast: DayWeather[])
   return state;
 }
 
-// 하루 시작: 장바구니 후보를 만든다. 이미 가진 양념·도구는 후보에서 뺀다.
+// 하루 시작: 장바구니 후보를 만든다. 양념·도구는 이미 가진 것도 나와서 용량·내구도를 채울 수 있다.
 function startDay(state: GameState, data: GameData): void {
   const m = data.rules.market;
   const ingredientIds = data.catalog.ingredients.map((c) => c.id);
@@ -73,10 +99,8 @@ function startDay(state: GameState, data: GameData): void {
     for (let o = 0; o < m.offersPerDay; o++) {
       const offer: MarketOffer = { ingredients: Array.from({ length: m.ingredientsPerBundle }, () => rng.pick(ingredientIds)) };
       if (rng.next() < m.extraCardChance) {
-        const newSeasonings = data.catalog.seasonings.filter((c) => !state.seasonings.includes(c.id));
-        const newCookware = data.catalog.cookware.filter((c) => !state.cookware.includes(c.id));
-        if (newCookware.length && (rng.next() < 0.4 || !newSeasonings.length)) offer.cookwareId = rng.pick(newCookware).id;
-        else if (newSeasonings.length) offer.seasoningId = rng.pick(newSeasonings).id;
+        if (rng.next() < 0.35) offer.cookwareId = rng.pick(data.catalog.cookware).id;
+        else offer.seasoningId = rng.pick(data.catalog.seasonings).id;
       }
       offers.push(offer);
     }
@@ -91,8 +115,8 @@ export function chooseOffer(state: GameState, index: number | null, data: GameDa
     const offer = state.marketOffers![index];
     if (!offer) throw new Error(`없는 장바구니 번호: ${index}`);
     for (const id of offer.ingredients) state.pantry.push(newItem(state, id, data));
-    if (offer.seasoningId) state.seasonings.push(offer.seasoningId);
-    if (offer.cookwareId) state.cookware.push(offer.cookwareId);
+    if (offer.seasoningId) gainSeasoning(state, offer.seasoningId, data);
+    if (offer.cookwareId) gainCookware(state, offer.cookwareId, data);
   }
   state.marketOffers = null;
   startTurn(state, data);
@@ -127,18 +151,22 @@ export function resolveSelection(state: GameState, sel: DishSelection, data: Gam
     if (!item || !state.hand.includes(uid)) errors.push(`패에 없는 재료: ${uid}`);
     else ingredients.push({ card: data.ingredient.get(item.cardId)!, dDay: item.dDay });
   }
+  if (new Set(sel.seasoningIds).size !== sel.seasoningIds.length) errors.push('같은 양념을 두 번 고를 수 없다');
   const seasonings = [];
   for (const id of sel.seasoningIds) {
-    if (!state.seasonings.includes(id)) errors.push(`가지지 않은 양념: ${id}`);
+    const owned = state.seasonings.find((o) => o.id === id);
+    if (!owned) errors.push(`가지지 않은 양념: ${id}`);
+    else if (owned.usesLeft < data.rules.limits.seasoningUsePerDish) errors.push(`${data.seasoning.get(id)!.name}이(가) 다 떨어졌다`);
     else seasonings.push(data.seasoning.get(id)!);
   }
-  const cookware = state.cookware.includes(sel.cookwareId) ? data.cookware.get(sel.cookwareId) : undefined;
-  if (!cookware) errors.push(`가지지 않은 가열기구: ${sel.cookwareId}`);
+  const ownedCw = state.cookware.find((o) => o.id === sel.cookwareId);
+  const cookware = ownedCw && ownedCw.durabilityLeft > 0 ? data.cookware.get(sel.cookwareId) : undefined;
+  if (!cookware) errors.push(`쓸 수 있는 가열기구가 아니다: ${sel.cookwareId}`);
   if (errors.length) return { errors };
   return { ingredients, seasonings, cookware: cookware! };
 }
 
-export type CookOutcome = { ok: true; dish: DishResult } | { ok: false; errors: string[] };
+export type CookOutcome = { ok: true; dish: DishResult; usedUp: string[] } | { ok: false; errors: string[] };
 
 // 요리 하나를 완성한다. 성립하면 쓴 재료를 덱·패에서 빼고 점수를 확정한다.
 export function cook(state: GameState, sel: DishSelection, data: GameData): CookOutcome {
@@ -155,7 +183,20 @@ export function cook(state: GameState, sel: DishSelection, data: GameData): Cook
   state.pantry = state.pantry.filter((p) => !used.has(p.uid));
   state.hand = state.hand.filter((uid) => !used.has(uid));
   state.dishesThisTurn.push(dish);
-  return { ok: true, dish };
+  // 양념 용량·도구 내구도를 깎고, 다 쓴 것은 치운다.
+  const lim = data.rules.limits;
+  const usedUp: string[] = [];
+  for (const id of sel.seasoningIds) {
+    const o = state.seasonings.find((x) => x.id === id)!;
+    o.usesLeft -= lim.seasoningUsePerDish;
+    if (o.usesLeft <= 0) usedUp.push(`${data.seasoning.get(id)!.name} 다 씀`);
+  }
+  const cw = state.cookware.find((x) => x.id === sel.cookwareId)!;
+  cw.durabilityLeft -= lim.cookwareUsePerDish;
+  if (cw.durabilityLeft <= 0) usedUp.push(`${data.cookware.get(cw.id)!.name} 망가짐`);
+  state.seasonings = state.seasonings.filter((o) => o.usesLeft > 0);
+  state.cookware = state.cookware.filter((o) => o.durabilityLeft > 0);
+  return { ok: true, dish, usedUp };
 }
 
 export interface TurnSummary {
@@ -285,7 +326,9 @@ export interface DishPreview {
 // 상태를 바꾸지 않는다. 조합이 아직 성립하지 않아도 재료만으로 낼 수 있는 숫자(영양·신선도)는 채워서 돌려준다.
 export function previewDish(state: GameState, sel: DishSelection, data: GameData): DishPreview {
   const ctx = { weather: currentWeather(state), history: state.history };
-  const input = resolveSelection(state, { ...sel, cookwareId: sel.cookwareId || state.cookware[0] }, data);
+  // 도구를 아직 안 골랐으면 재료가 가장 많이 들어가는 도구를 임시로 넣어 숫자만 계산한다.
+  const roomiest = [...state.cookware].sort((a, b) => data.cookware.get(b.id)!.capacity - data.cookware.get(a.id)!.capacity)[0];
+  const input = resolveSelection(state, { ...sel, cookwareId: sel.cookwareId || (roomiest?.id ?? '') }, data);
   if ('errors' in input) {
     return { valid: false, errors: input.errors, dishName: null, base: 0, factors: multiplierFactors([]), totalMultiplier: 1, expectedScore: 0, multipliers: [] };
   }
@@ -294,7 +337,7 @@ export function previewDish(state: GameState, sel: DishSelection, data: GameData
   const methodReasons = new Set(data.rules.validity.methodRequirements.map((r) => r.reason));
   const errors = sel.cookwareId
     ? v.errors
-    : ['가열기구를 고르세요', ...v.errors.filter((e) => !methodReasons.has(e) && !e.includes('비가열'))];
+    : ['가열기구를 고르세요', ...v.errors.filter((e) => !methodReasons.has(e) && !e.includes('비가열') && !e.includes('까지 넣을 수 있다'))];
   if (errors.length === 0) {
     const dish = scoreDish(input, ctx, data);
     return {

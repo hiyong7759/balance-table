@@ -38,13 +38,9 @@ export function settleDay(state: GameState, day: number, data: GameData): Omit<D
   };
 }
 
-// 7일을 마쳤을 때의 클리어/실패 판정. 컨디션 0으로 중간에 끝난 경우는 엔진이 바로 'gameover'로 정한다.
+// 7일을 마쳤을 때의 클리어/실패 판정: 목표 점수만 본다. 컨디션 0으로 중간에 끝난 경우는 엔진이 바로 'gameover'로 정한다.
 export function judgeRun(state: GameState, data: GameData): GameOutcome {
-  const cl = data.rules.clear;
-  const reasons: string[] = [];
-  const skipped = state.history.filter((h) => h.skipped).length;
-  if (cl.requireEveryMeal && skipped > 0) reasons.push(`요리를 못 한 끼니 ${skipped}번`);
-  if (state.score < cl.targetScore) reasons.push(`점수 ${state.score} < 목표 ${cl.targetScore}`);
-  if (state.condition < cl.minFinalCondition) reasons.push(`컨디션 ${state.condition} < 기준 ${cl.minFinalCondition}`);
+  const target = data.rules.clear.targetScore;
+  const reasons = state.score >= target ? [] : [`점수 ${state.score} < 목표 ${target}`];
   return { result: reasons.length ? 'fail' : 'clear', reasons, finalScore: state.score, finalCondition: state.condition };
 }

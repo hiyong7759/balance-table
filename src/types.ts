@@ -20,19 +20,35 @@ export interface IngredientCard {
   nutrition: Nutrition;
 }
 
-// 양념 카드: 맛 태그로 시너지를 만든다. 한 번 가지면 계속 쓴다.
+// 양념 카드: 맛 태그로 시너지를 만든다. 용량(넣을 수 있는 횟수)을 다 쓰면 없어진다.
 export interface SeasoningCard {
   id: string;
   name: string;
   flavors: string[];
+  capacity: number;
 }
 
 // 가열기구 카드: 조리법을 정해 요리 성립 여부와 날씨 시너지를 가른다.
+// 내구도(쓸 수 있는 횟수)가 0이 되면 망가지고, 용량(한 번에 넣는 본재료 수)이 한 요리의 재료 수 상한이다.
 export interface CookwareCard {
   id: string;
   name: string;
   method: CookMethod;
   heat: boolean;
+  durability: number;
+  capacity: number;
+}
+
+// 가진 양념 하나와 남은 용량.
+export interface OwnedSeasoning {
+  id: string;
+  usesLeft: number;
+}
+
+// 가진 가열기구 하나와 남은 내구도.
+export interface OwnedCookware {
+  id: string;
+  durabilityLeft: number;
 }
 
 export interface CardCatalog {
@@ -118,8 +134,8 @@ export interface GameState {
   dayIndex: number;
   mealIndex: number;
   pantry: PantryItem[];
-  seasonings: string[];
-  cookware: string[];
+  seasonings: OwnedSeasoning[];
+  cookware: OwnedCookware[];
   hand: string[];
   dishesThisTurn: DishResult[];
   mulligansLeft: number;

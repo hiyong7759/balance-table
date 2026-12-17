@@ -1,7 +1,7 @@
 # balance-table
 
-한 끼의 영양 균형과 맛 시너지로 7일(21끼)을 버티는 요리 덱 빌딩 게임 프로토타입.
-점수·규칙은 모두 룰 엔진(코드)이 정하고, 소형 AI는 엉뚱한 주방장 멘트만 만든다.
+한 끼의 영양 균형과 맛 시너지로 7일(21끼) 동안 목표 점수를 넘기는 요리 덱 빌딩 게임 프로토타입.
+점수·규칙은 모두 룰 엔진(코드)이 정한다. 소형 AI 멘트는 나중에 붙이며, 기본 실행은 AI 없이 돈다.
 
 ## 실행
 
@@ -18,6 +18,7 @@ npm test                                       # 테스트
 | `--weather synthetic` | 가상 날씨(시드 고정) |
 | `--weather preset:<mild\|heatwave\|monsoon\|coldwave>` | `data/weather-presets.json`의 7일 시험 날씨 |
 | `--days 7` `--seed 42` `--start 2026-12-17` `--lat` `--lon` | 기간·난수 시드·시작일·위치 |
+| (기본) | AI 없음, 멘트 출력 안 함 |
 | `--ai mock` | 정상/깨진 응답/시간 초과를 섞는 가짜 AI(폴백 시험) |
 | `--ai http://localhost:8080 --ai-model 이름` | OpenAI 호환 로컬 서버(llama.cpp·Ollama 등)의 소형 모델 |
 | `--log` `--verbose` | 끼니별 D-Day 차감 로그 / AI 폴백 이유 |

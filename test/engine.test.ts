@@ -8,6 +8,7 @@ import { validateDish, scoreDish, type DishInput } from '../src/cook.ts';
 import { dailyDecay, dDayLabel, freshnessState } from '../src/freshness.ts';
 import { chooseOffer, cook, createGame, endTurn, phaseOf, previewDish, statusView } from '../src/engine.ts';
 import { bestDish } from '../src/solver.ts';
+import { judgeRun } from '../src/settlement.ts';
 import { presetForecast } from '../src/weather.ts';
 import type { DayWeather, GameState } from '../src/types.ts';
 
@@ -41,7 +42,8 @@ test('요리 성립: 익혀야 하는 재료는 비가열 불가, 볶음은 기�
   assert.equal(validateDish(dish(['cabbage'], ['salt'], 'pan'), data).ok, false);
   assert.equal(validateDish(dish(['cabbage'], ['sesame_oil'], 'pan'), data).ok, true);
   assert.equal(validateDish(dish(['apple'], ['doenjang'], 'board'), data).ok, false);
-  assert.equal(validateDish(dish(['rice', 'egg', 'onion', 'carrot'], [], 'pot'), data).ok, false, '재료 4개는 상한 초과');
+  assert.equal(validateDish(dish(['rice', 'egg', 'onion', 'carrot', 'cabbage', 'tofu'], ['salt', 'soy', 'garlic', 'pepper'], 'pot'), data).ok, true, '패 안의 재료·양념은 몇 개든');
+  assert.equal(validateDish(dish(['chicken', 'potato', 'carrot', 'onion'], ['salt'], 'oven'), data).ok, false, '에어프라이어 용량 3개 초과');
   assert.equal(validateDish(dish(['tofu'], ['salt'], 'board', 0), data).ok, false, '폐기 재료는 못 씀');
 });
 
@@ -155,11 +157,50 @@ test('컨디션이 0이 되면 즉시 게임 오버', () => {
   assert.equal(state.outcome?.result, 'gameover');
 });
 
-test('끼니를 하나라도 거르면 점수가 높아도 클리어 아님', () => {
+test('클리어는 목표 점수만 본다(끼니를 걸러도 컨디션이 낮아도 점수만 넘으면 클리어)', () => {
   const state = createGame(data, 42, presetForecast('mild', { days: 1, startDate: '2026-12-17' }));
   chooseOffer(state, 0, data);
-  endTurn(state, data);
+  endTurn(state, data); // 한 끼 거름
   playAuto(state);
-  assert.equal(state.outcome?.result, 'fail');
-  assert.ok(state.outcome!.reasons.some((r) => r.includes('요리를 못 한 끼니')));
+  assert.equal(state.outcome?.result, state.score >= data.rules.clear.targetScore ? 'clear' : 'fail');
+  state.score = data.rules.clear.targetScore;
+  state.condition = 1;
+  assert.equal(judgeRun(state, data).result, 'clear');
+  state.score -= 1;
+  assert.equal(judgeRun(state, data).result, 'fail');
+});
+
+test('양념은 쓸 때마다 용량이 줄고 0이 되면 없어진다, 도구는 내구도가 0이면 망가진다', () => {
+  const state = createGame(data, 8, presetForecast('mild', { days: 7, startDate: '2026-12-17' }));
+  chooseOffer(state, null, data);
+  const salt = state.seasonings.find((o) => o.id === 'salt')!;
+  salt.usesLeft = 1;
+  const pot = state.cookware.find((o) => o.id === 'pot')!;
+  pot.durabilityLeft = 1;
+  const uid = state.hand.find((u) => data.ingredient.get(state.pantry.find((p) => p.uid === u)!.cardId)!.category !== 'fruit')!;
+  const out = cook(state, { ingredientUids: [uid], seasoningIds: ['salt'], cookwareId: 'pot' }, data);
+  assert.ok(out.ok, JSON.stringify(out));
+  assert.deepEqual(out.usedUp, ['소금 다 씀', '냄비 망가짐']);
+  assert.equal(state.seasonings.some((o) => o.id === 'salt'), false);
+  assert.equal(state.cookware.some((o) => o.id === 'pot'), false);
+});
+
+test('장보기: 가진 양념은 용량을 채우고, 가진 도구는 내구도를 새로 채운다', () => {
+  const state = createGame(data, 8, presetForecast('mild', { days: 7, startDate: '2026-12-17' }));
+  state.seasonings.find((o) => o.id === 'soy')!.usesLeft = 2;
+  state.cookware.find((o) => o.id === 'pan')!.durabilityLeft = 1;
+  state.marketOffers = [{ ingredients: [], seasoningId: 'soy' }, { ingredients: [], cookwareId: 'pan' }];
+  chooseOffer(state, 0, data);
+  assert.equal(state.seasonings.find((o) => o.id === 'soy')!.usesLeft, 2 + data.seasoning.get('soy')!.capacity);
+  const s2 = createGame(data, 8, presetForecast('mild', { days: 7, startDate: '2026-12-17' }));
+  s2.cookware.find((o) => o.id === 'pan')!.durabilityLeft = 1;
+  s2.marketOffers = [{ ingredients: [], cookwareId: 'pan' }];
+  chooseOffer(s2, 0, data);
+  assert.equal(s2.cookware.find((o) => o.id === 'pan')!.durabilityLeft, data.cookware.get('pan')!.durability);
+});
+
+test('골든타임 보상은 재료마다 ×2로 곱해진다', () => {
+  const fresh = scoreDish(dish(['tofu', 'cabbage'], ['salt'], 'board', 5), { weather: mild, history: [] }, data);
+  const golden = scoreDish(dish(['tofu', 'cabbage'], ['salt'], 'board', 1.5), { weather: mild, history: [] }, data);
+  assert.equal(golden.totalMultiplier, Math.round(fresh.totalMultiplier * 4 * 100) / 100);
 });
