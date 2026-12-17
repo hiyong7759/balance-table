@@ -1,0 +1,385 @@
+// 한 판(7일·21끼)의 진행을 관리한다: 아침 장보기 → 끼니마다 패 받기 → 요리 1개 → 끼니 끝 유통기한 차감
+// → 저녁 뒤 일일 결산(컨디션) → 다음 날 날씨로 갱신 → 7일 뒤 승패 판정. 컨디션이 0이 되면 그 자리에서 끝난다.
+// 화면(CLI)과 AI는 이 함수들만 불러 상태를 바꾸고, 점수와 규칙 판단은 cook.ts에 맡긴다.
+
+import type { DailySettlement, DayWeather, DishResult, DishSelection, FreshnessState, GameState, MarketOffer, MultiplierCategory, PantryItem } from './types.ts';
+import type { GameData } from './rules.ts';
+import { Rng } from './rng.ts';
+import { capMultiplier, freshnessMultipliers, multiplierFactors, nutritionScore, scoreDish, validateDish, type DishInput } from './cook.ts';
+import { applyTurnDecay, dDayLabel, freshnessState, FRESHNESS_LABEL } from './freshness.ts';
+import { judgeRun, settleDay } from './settlement.ts';
+
+export type Phase = 'market' | 'cooking' | 'finished';
+
+export function phaseOf(state: GameState): Phase {
+  if (state.finished) return 'finished';
+  return state.marketOffers ? 'market' : 'cooking';
+}
+
+export function currentWeather(state: GameState): DayWeather {
+  return state.forecast[Math.min(state.dayIndex, state.forecast.length - 1)];
+}
+
+function withRng<T>(state: GameState, fn: (rng: Rng) => T): T {
+  const rng = new Rng(state.rngState);
+  const out = fn(rng);
+  state.rngState = rng.state;
+  return out;
+}
+
+function newItem(state: GameState, cardId: string, data: GameData): PantryItem {
+  const card = data.ingredient.get(cardId);
+  if (!card) throw new Error(`없는 재료 카드: ${cardId}`);
+  return { uid: `i${state.nextUid++}`, cardId, dDay: card.shelfLifeDays };
+}
+
+export function createGame(data: GameData, seed: number, forecast: DayWeather[]): GameState {
+  if (forecast.length === 0) throw new Error('날씨가 하루치 이상 있어야 한다');
+  const s = data.rules.session;
+  const state: GameState = {
+    seed,
+    rngState: seed >>> 0,
+    forecast,
+    dayIndex: 0,
+    mealIndex: 0,
+    pantry: [],
+    seasonings: [...s.starterSeasonings],
+    cookware: [...s.starterCookware],
+    hand: [],
+    dishesThisTurn: [],
+    mulligansLeft: s.mulligansPerTurn,
+    history: [],
+    score: 0,
+    wasteLog: [],
+    marketOffers: null,
+    nextUid: 1,
+    finished: false,
+    condition: data.rules.condition.start,
+    settlements: [],
+    freshnessLog: [],
+    outcome: null,
+  };
+  state.pantry = s.starterIngredients.map((id) => newItem(state, id, data));
+  startDay(state, data);
+  return state;
+}
+
+// 하루 시작: 장바구니 후보를 만든다. 이미 가진 양념·도구는 후보에서 뺀다.
+function startDay(state: GameState, data: GameData): void {
+  const m = data.rules.market;
+  const ingredientIds = data.catalog.ingredients.map((c) => c.id);
+  state.marketOffers = withRng(state, (rng) => {
+    const offers: MarketOffer[] = [];
+    for (let o = 0; o < m.offersPerDay; o++) {
+      const offer: MarketOffer = { ingredients: Array.from({ length: m.ingredientsPerBundle }, () => rng.pick(ingredientIds)) };
+      if (rng.next() < m.extraCardChance) {
+        const newSeasonings = data.catalog.seasonings.filter((c) => !state.seasonings.includes(c.id));
+        const newCookware = data.catalog.cookware.filter((c) => !state.cookware.includes(c.id));
+        if (newCookware.length && (rng.next() < 0.4 || !newSeasonings.length)) offer.cookwareId = rng.pick(newCookware).id;
+        else if (newSeasonings.length) offer.seasoningId = rng.pick(newSeasonings).id;
+      }
+      offers.push(offer);
+    }
+    return offers;
+  });
+}
+
+// 장바구니 하나를 덱에 넣는다(null이면 건너뜀). 그다음 첫 끼 패를 받는다.
+export function chooseOffer(state: GameState, index: number | null, data: GameData): void {
+  if (phaseOf(state) !== 'market') throw new Error('지금은 장보기 차례가 아니다');
+  if (index !== null) {
+    const offer = state.marketOffers![index];
+    if (!offer) throw new Error(`없는 장바구니 번호: ${index}`);
+    for (const id of offer.ingredients) state.pantry.push(newItem(state, id, data));
+    if (offer.seasoningId) state.seasonings.push(offer.seasoningId);
+    if (offer.cookwareId) state.cookware.push(offer.cookwareId);
+  }
+  state.marketOffers = null;
+  startTurn(state, data);
+}
+
+function drawHand(state: GameState, data: GameData): void {
+  state.hand = withRng(state, (rng) => rng.shuffle(state.pantry.map((p) => p.uid)).slice(0, data.rules.session.handSize));
+}
+
+function startTurn(state: GameState, data: GameData): void {
+  state.dishesThisTurn = [];
+  state.mulligansLeft = data.rules.session.mulligansPerTurn;
+  drawHand(state, data);
+}
+
+// 패가 나쁠 때 이번 끼니 첫 요리 전에 한 번 다시 받는다.
+export function mulligan(state: GameState, data: GameData): void {
+  if (phaseOf(state) !== 'cooking') throw new Error('지금은 요리 차례가 아니다');
+  if (state.dishesThisTurn.length > 0) throw new Error('요리를 시작한 뒤에는 패를 바꿀 수 없다');
+  if (state.mulligansLeft <= 0) throw new Error('패 바꾸기 기회를 다 썼다');
+  state.mulligansLeft--;
+  drawHand(state, data);
+}
+
+// 선택을 실제 카드로 바꾼다. 패에 없거나 가지지 않은 카드는 오류.
+export function resolveSelection(state: GameState, sel: DishSelection, data: GameData): DishInput | { errors: string[] } {
+  const errors: string[] = [];
+  if (new Set(sel.ingredientUids).size !== sel.ingredientUids.length) errors.push('같은 재료 카드를 두 번 고를 수 없다');
+  const ingredients = [];
+  for (const uid of sel.ingredientUids) {
+    const item = state.pantry.find((p) => p.uid === uid);
+    if (!item || !state.hand.includes(uid)) errors.push(`패에 없는 재료: ${uid}`);
+    else ingredients.push({ card: data.ingredient.get(item.cardId)!, dDay: item.dDay });
+  }
+  const seasonings = [];
+  for (const id of sel.seasoningIds) {
+    if (!state.seasonings.includes(id)) errors.push(`가지지 않은 양념: ${id}`);
+    else seasonings.push(data.seasoning.get(id)!);
+  }
+  const cookware = state.cookware.includes(sel.cookwareId) ? data.cookware.get(sel.cookwareId) : undefined;
+  if (!cookware) errors.push(`가지지 않은 가열기구: ${sel.cookwareId}`);
+  if (errors.length) return { errors };
+  return { ingredients, seasonings, cookware: cookware! };
+}
+
+export type CookOutcome = { ok: true; dish: DishResult } | { ok: false; errors: string[] };
+
+// 요리 하나를 완성한다. 성립하면 쓴 재료를 덱·패에서 빼고 점수를 확정한다.
+export function cook(state: GameState, sel: DishSelection, data: GameData): CookOutcome {
+  if (phaseOf(state) !== 'cooking') return { ok: false, errors: ['지금은 요리 차례가 아니다'] };
+  if (state.dishesThisTurn.length >= data.rules.session.maxDishesPerTurn) {
+    return { ok: false, errors: [`한 끼에 요리는 ${data.rules.session.maxDishesPerTurn}개까지다`] };
+  }
+  const input = resolveSelection(state, sel, data);
+  if ('errors' in input) return { ok: false, errors: input.errors };
+  const v = validateDish(input, data);
+  if (!v.ok) return { ok: false, errors: v.errors };
+  const dish = scoreDish(input, { weather: currentWeather(state), history: state.history }, data);
+  const used = new Set(sel.ingredientUids);
+  state.pantry = state.pantry.filter((p) => !used.has(p.uid));
+  state.hand = state.hand.filter((uid) => !used.has(uid));
+  state.dishesThisTurn.push(dish);
+  return { ok: true, dish };
+}
+
+export interface TurnSummary {
+  day: number;
+  meal: number;
+  dishes: DishResult[];
+  skipped: boolean;
+  turnScore: number;
+  spoiled: string[];
+  wastePenalty: number;
+  conditionChange: number;
+  settlement: DailySettlement | null;
+  finished: boolean;
+}
+
+function changeCondition(state: GameState, delta: number, data: GameData): void {
+  state.condition = Math.max(0, Math.min(data.rules.condition.max, state.condition + delta));
+}
+
+function gameOver(state: GameState, reason: string): void {
+  state.finished = true;
+  state.marketOffers = null;
+  state.hand = [];
+  state.outcome = { result: 'gameover', reasons: [reason], finalScore: state.score, finalCondition: state.condition };
+}
+
+// 끼니를 끝낸다. 요리를 못 했으면 점수·컨디션 벌점. 끼니마다 그날 날씨로 유통기한을 깎고 상한 재료는 버린다(벌점).
+// 저녁이면 일일 결산 뒤 다음 날로 넘어가고, 7일이 끝나면 승패를 판정한다. 컨디션 0이면 그 자리에서 게임 오버.
+export function endTurn(state: GameState, data: GameData): TurnSummary {
+  if (phaseOf(state) !== 'cooking') throw new Error('지금은 요리 차례가 아니다');
+  const s = data.rules.session;
+  const cond = data.rules.condition;
+  const conditionBefore = state.condition;
+  const weather = currentWeather(state);
+  const skipped = state.dishesThisTurn.length === 0;
+  const turnScore = skipped ? s.skipPenalty : state.dishesThisTurn.reduce((t, d) => t + d.score, 0);
+  const summary: TurnSummary = {
+    day: state.dayIndex,
+    meal: state.mealIndex,
+    dishes: state.dishesThisTurn,
+    skipped,
+    turnScore,
+    spoiled: [],
+    wastePenalty: 0,
+    conditionChange: 0,
+    settlement: null,
+    finished: false,
+  };
+  state.history.push({ day: state.dayIndex, meal: state.mealIndex, dishes: state.dishesThisTurn, skipped, turnScore });
+  state.score += turnScore;
+  if (skipped) changeCondition(state, cond.skipMealDamage, data);
+
+  const { kept, spoiled, log } = applyTurnDecay(state.pantry, weather, s.mealsPerDay, (id) => data.ingredient.get(id)!, data.rules.weatherDecay);
+  for (const l of log) {
+    state.freshnessLog.push({
+      day: state.dayIndex,
+      meal: state.mealIndex,
+      uid: l.item.uid,
+      cardId: l.item.cardId,
+      before: l.before,
+      decay: l.decay,
+      after: l.item.dDay,
+      state: freshnessState(l.item.dDay, data.rules.freshness),
+    });
+  }
+  state.pantry = kept;
+  if (spoiled.length) {
+    const penalty = spoiled.length * data.rules.freshness.wastePenaltyPerCard;
+    state.wasteLog.push({ day: state.dayIndex, cardIds: spoiled.map((p) => p.cardId), penalty });
+    state.score += penalty;
+    changeCondition(state, spoiled.length * cond.wasteDamagePerCard, data);
+    Object.assign(summary, { spoiled: spoiled.map((p) => p.cardId), wastePenalty: penalty });
+  }
+  state.dishesThisTurn = [];
+  state.hand = [];
+
+  const finish = () => {
+    summary.conditionChange = state.condition - conditionBefore;
+    summary.finished = state.finished;
+    return summary;
+  };
+  if (state.condition <= 0) {
+    gameOver(state, skipped ? '끼니를 걸러 컨디션이 바닥났다' : '상한 재료를 버리다 컨디션이 바닥났다');
+    return finish();
+  }
+
+  state.mealIndex++;
+  if (state.mealIndex < s.mealsPerDay) {
+    startTurn(state, data);
+    return finish();
+  }
+
+  const settled = settleDay(state, state.dayIndex, data);
+  changeCondition(state, settled.conditionChange, data);
+  state.score += settled.bonusScore;
+  const nextWeather = state.forecast[state.dayIndex + 1] ?? null;
+  const settlement: DailySettlement = { ...settled, conditionAfter: state.condition, nextWeather };
+  state.settlements.push(settlement);
+  summary.settlement = settlement;
+  if (state.condition <= 0) {
+    gameOver(state, `일일 결산(${settlement.grade})으로 컨디션이 바닥났다`);
+    return finish();
+  }
+  state.mealIndex = 0;
+  state.dayIndex++;
+  if (state.dayIndex >= state.forecast.length) {
+    state.finished = true;
+    state.outcome = judgeRun(state, data);
+  } else {
+    startDay(state, data);
+  }
+  return finish();
+}
+
+export interface DishPreview {
+  valid: boolean;
+  errors: string[];
+  dishName: string | null;
+  base: number;
+  factors: Record<MultiplierCategory, number>;
+  totalMultiplier: number;
+  expectedScore: number;
+  multipliers: DishResult['multipliers'];
+}
+
+// 제출 전 실시간 미리보기: '기본 영양 점수 × 날씨 × 신선도 × 맛 시너지(× 식단 흐름)'의 예상 수치.
+// 상태를 바꾸지 않는다. 조합이 아직 성립하지 않아도 재료만으로 낼 수 있는 숫자(영양·신선도)는 채워서 돌려준다.
+export function previewDish(state: GameState, sel: DishSelection, data: GameData): DishPreview {
+  const ctx = { weather: currentWeather(state), history: state.history };
+  const input = resolveSelection(state, { ...sel, cookwareId: sel.cookwareId || state.cookware[0] }, data);
+  if ('errors' in input) {
+    return { valid: false, errors: input.errors, dishName: null, base: 0, factors: multiplierFactors([]), totalMultiplier: 1, expectedScore: 0, multipliers: [] };
+  }
+  const v = validateDish(input, data);
+  // 도구를 아직 안 골랐으면 임시로 넣은 도구 때문에 생긴 조리법 오류는 숨긴다.
+  const methodReasons = new Set(data.rules.validity.methodRequirements.map((r) => r.reason));
+  const errors = sel.cookwareId
+    ? v.errors
+    : ['가열기구를 고르세요', ...v.errors.filter((e) => !methodReasons.has(e) && !e.includes('비가열'))];
+  if (errors.length === 0) {
+    const dish = scoreDish(input, ctx, data);
+    return {
+      valid: true,
+      errors: [],
+      dishName: dish.dishName,
+      base: dish.nutrition.base,
+      factors: multiplierFactors(dish.multipliers),
+      totalMultiplier: dish.totalMultiplier,
+      expectedScore: dish.score,
+      multipliers: dish.multipliers,
+    };
+  }
+  const base = nutritionScore(input.ingredients.map((i) => i.card), state.history, data).base;
+  const multipliers = freshnessMultipliers(input.ingredients, data);
+  const total = capMultiplier(multipliers.reduce((p, m) => p * m.value, 1), data);
+  return { valid: false, errors, dishName: null, base, factors: multiplierFactors(multipliers), totalMultiplier: total, expectedScore: Math.round(base * total), multipliers };
+}
+
+export interface HandCardView {
+  index: number;
+  uid: string;
+  cardId: string;
+  name: string;
+  dDay: number;
+  dDayLabel: string;
+  state: FreshnessState;
+  stateLabel: string;
+  golden: boolean;
+  warning: boolean;
+  needsHeat: boolean;
+}
+
+export interface StatusView {
+  progress: string;
+  day: number;
+  totalDays: number;
+  meal: string;
+  phase: Phase;
+  weather: DayWeather;
+  score: number;
+  targetScore: number;
+  condition: number;
+  maxCondition: number;
+  hand: HandCardView[];
+  goldenCount: number;
+  warningCount: number;
+}
+
+// 화면이 한눈에 보여 줄 상태값: 진행도 'Day X / 7 - 아침', 컨디션, 점수, 패의 D-Day와 골든타임·경고 표시.
+export function statusView(state: GameState, data: GameData): StatusView {
+  const totalDays = state.forecast.length;
+  const day = Math.min(state.dayIndex + 1, totalDays);
+  const meal = data.rules.session.mealNames[state.mealIndex] ?? '';
+  const hand = state.hand.map((uid, index) => {
+    const item = state.pantry.find((p) => p.uid === uid)!;
+    const card = data.ingredient.get(item.cardId)!;
+    const st = freshnessState(item.dDay, data.rules.freshness);
+    return {
+      index,
+      uid,
+      cardId: card.id,
+      name: card.name,
+      dDay: item.dDay,
+      dDayLabel: dDayLabel(item.dDay),
+      state: st,
+      stateLabel: FRESHNESS_LABEL[st],
+      golden: st === 'golden',
+      warning: st === 'imminent' || st === 'spoiled',
+      needsHeat: card.needsHeat,
+    };
+  });
+  return {
+    progress: `Day ${day} / ${totalDays} - ${meal}`,
+    day,
+    totalDays,
+    meal,
+    phase: phaseOf(state),
+    weather: currentWeather(state),
+    score: state.score,
+    targetScore: data.rules.clear.targetScore,
+    condition: state.condition,
+    maxCondition: data.rules.condition.max,
+    hand,
+    goldenCount: hand.filter((h) => h.golden).length,
+    warningCount: hand.filter((h) => h.warning).length,
+  };
+}

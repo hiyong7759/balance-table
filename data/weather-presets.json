@@ -1,0 +1,193 @@
+{
+  "about": "테스트용 7일 날씨 프리셋(시뮬레이션 값, 실측 아님). --weather preset:<이름> 으로 고른다. 날짜는 게임 시작일부터 붙는다.",
+  "presets": {
+    "mild": {
+      "about": "봄·가을처럼 무난한 한 주. 유통기한이 거의 기본 속도로 줄어드는 기준선.",
+      "days": [
+        {
+          "tempMaxC": 20,
+          "tempMinC": 11,
+          "humidityPct": 55,
+          "precipitationMm": 0
+        },
+        {
+          "tempMaxC": 22,
+          "tempMinC": 12,
+          "humidityPct": 50,
+          "precipitationMm": 0
+        },
+        {
+          "tempMaxC": 19,
+          "tempMinC": 10,
+          "humidityPct": 60,
+          "precipitationMm": 2
+        },
+        {
+          "tempMaxC": 21,
+          "tempMinC": 12,
+          "humidityPct": 55,
+          "precipitationMm": 0
+        },
+        {
+          "tempMaxC": 23,
+          "tempMinC": 13,
+          "humidityPct": 50,
+          "precipitationMm": 0
+        },
+        {
+          "tempMaxC": 18,
+          "tempMinC": 9,
+          "humidityPct": 65,
+          "precipitationMm": 5
+        },
+        {
+          "tempMaxC": 20,
+          "tempMinC": 11,
+          "humidityPct": 55,
+          "precipitationMm": 0
+        }
+      ]
+    },
+    "heatwave": {
+      "about": "폭염·열대야가 이어지는 한 주. 상하기 쉬운 재료가 빨리 골든타임·폐기로 넘어가고 비가열 요리가 유리하다.",
+      "days": [
+        {
+          "tempMaxC": 33,
+          "tempMinC": 25,
+          "humidityPct": 70,
+          "precipitationMm": 0
+        },
+        {
+          "tempMaxC": 34,
+          "tempMinC": 26,
+          "humidityPct": 75,
+          "precipitationMm": 0
+        },
+        {
+          "tempMaxC": 35,
+          "tempMinC": 27,
+          "humidityPct": 80,
+          "precipitationMm": 3
+        },
+        {
+          "tempMaxC": 33,
+          "tempMinC": 26,
+          "humidityPct": 85,
+          "precipitationMm": 12
+        },
+        {
+          "tempMaxC": 32,
+          "tempMinC": 25,
+          "humidityPct": 80,
+          "precipitationMm": 0
+        },
+        {
+          "tempMaxC": 34,
+          "tempMinC": 26,
+          "humidityPct": 70,
+          "precipitationMm": 0
+        },
+        {
+          "tempMaxC": 35,
+          "tempMinC": 27,
+          "humidityPct": 75,
+          "precipitationMm": 0
+        }
+      ]
+    },
+    "monsoon": {
+      "about": "장마 한 주. 습도와 비로 유통기한이 더 빨리 줄고, 비 오는 날 볶음 시너지가 자주 뜬다.",
+      "days": [
+        {
+          "tempMaxC": 27,
+          "tempMinC": 22,
+          "humidityPct": 90,
+          "precipitationMm": 25
+        },
+        {
+          "tempMaxC": 26,
+          "tempMinC": 21,
+          "humidityPct": 92,
+          "precipitationMm": 40
+        },
+        {
+          "tempMaxC": 28,
+          "tempMinC": 23,
+          "humidityPct": 88,
+          "precipitationMm": 10
+        },
+        {
+          "tempMaxC": 27,
+          "tempMinC": 22,
+          "humidityPct": 95,
+          "precipitationMm": 60
+        },
+        {
+          "tempMaxC": 29,
+          "tempMinC": 23,
+          "humidityPct": 85,
+          "precipitationMm": 5
+        },
+        {
+          "tempMaxC": 26,
+          "tempMinC": 21,
+          "humidityPct": 93,
+          "precipitationMm": 35
+        },
+        {
+          "tempMaxC": 28,
+          "tempMinC": 22,
+          "humidityPct": 88,
+          "precipitationMm": 15
+        }
+      ]
+    },
+    "coldwave": {
+      "about": "한파 한 주. 유통기한이 천천히 줄고 국물·찜 시너지가 뜬다.",
+      "days": [
+        {
+          "tempMaxC": -2,
+          "tempMinC": -10,
+          "humidityPct": 45,
+          "precipitationMm": 0
+        },
+        {
+          "tempMaxC": -4,
+          "tempMinC": -12,
+          "humidityPct": 40,
+          "precipitationMm": 0
+        },
+        {
+          "tempMaxC": 0,
+          "tempMinC": -8,
+          "humidityPct": 50,
+          "precipitationMm": 1
+        },
+        {
+          "tempMaxC": -1,
+          "tempMinC": -9,
+          "humidityPct": 45,
+          "precipitationMm": 0
+        },
+        {
+          "tempMaxC": 2,
+          "tempMinC": -6,
+          "humidityPct": 55,
+          "precipitationMm": 3
+        },
+        {
+          "tempMaxC": -3,
+          "tempMinC": -11,
+          "humidityPct": 40,
+          "precipitationMm": 0
+        },
+        {
+          "tempMaxC": 1,
+          "tempMinC": -7,
+          "humidityPct": 50,
+          "precipitationMm": 0
+        }
+      ]
+    }
+  }
+}

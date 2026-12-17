@@ -1,0 +1,670 @@
+{
+  "about": "룰 엔진이 읽는 게임 규칙 전부. 숫자를 바꾸면 코드 수정 없이 밸런스가 바뀐다. 따로 근거를 적지 않은 숫자는 게임 밸런스용 시작값이다(근거 없음).",
+  "session": {
+    "about": "한 판의 길이와 매 끼 손에 쥐는 카드 수. 한 판은 7일 × 아침·점심·저녁 = 21끼(사용자 결정). 한 끼에 요리 1개를 완성한다(사용자 결정).",
+    "mealsPerDay": 3,
+    "mealNames": [
+      "아침",
+      "점심",
+      "저녁"
+    ],
+    "handSize": 6,
+    "maxDishesPerTurn": 1,
+    "mulligansPerTurn": 1,
+    "skipPenalty": -20,
+    "starterIngredients": [
+      "rice",
+      "rice",
+      "egg",
+      "egg",
+      "kimchi",
+      "onion",
+      "tofu",
+      "pork",
+      "cabbage",
+      "carrot",
+      "noodle",
+      "apple"
+    ],
+    "starterSeasonings": [
+      "salt",
+      "soy",
+      "sesame_oil",
+      "gochujang"
+    ],
+    "starterCookware": [
+      "pan",
+      "pot",
+      "board"
+    ],
+    "days": 7
+  },
+  "condition": {
+    "about": "컨디션(체력) 게이지. 0이 되면 즉시 게임 오버(사용자 결정). 하루 마지막 끼니 뒤 일일 결산에서 그날 먹은 영양 균형으로 회복·보너스 또는 불균형 페널티를 준다. 끼니를 거르거나 재료를 버려도 깎인다. 숫자는 밸런스 시작값(근거 없음).",
+    "start": 100,
+    "max": 100,
+    "skipMealDamage": -15,
+    "wasteDamagePerCard": -3,
+    "dailyTargetMultiplier": 3,
+    "balanceGrades": [
+      {
+        "minIndex": 0.85,
+        "label": "균형 잡힌 하루",
+        "condition": 10,
+        "bonusScore": 40
+      },
+      {
+        "minIndex": 0.7,
+        "label": "무난한 하루",
+        "condition": 3,
+        "bonusScore": 15
+      },
+      {
+        "minIndex": 0.5,
+        "label": "조금 치우친 하루",
+        "condition": -5,
+        "bonusScore": 0
+      },
+      {
+        "minIndex": 0,
+        "label": "영양 불균형",
+        "condition": -25,
+        "bonusScore": -20
+      }
+    ],
+    "severeShortfallCoverage": 0.4,
+    "severeShortfallDamage": -5
+  },
+  "clear": {
+    "about": "클리어 조건: 모든 끼니에 요리를 완성하고, 컨디션이 0이 되지 않은 채 마지막 날까지 가서 목표 점수와 최종 컨디션 기준을 넘는다(사용자 결정). 목표 점수는 자동 플레이(매 끼 최고점 조합만 고르는 방식) 평균 2162점(2026-12-17 측정, 날씨 프리셋 4종 × 시드 4개)보다 조금 높게 잡아, 하루 균형과 유통기한까지 챙겨야 넘게 했다.",
+    "requireEveryMeal": true,
+    "targetScore": 2300,
+    "minFinalCondition": 30
+  },
+  "market": {
+    "about": "덱 빌딩: 매일 아침 첫 끼 전에 장바구니 3개 중 1개를 골라 덱에 넣는다. 재료 묶음이 덱을 채우고, 가끔 양념·도구가 섞여 조합 폭을 넓힌다.",
+    "offersPerDay": 3,
+    "ingredientsPerBundle": 8,
+    "extraCardChance": 0.5
+  },
+  "limits": {
+    "about": "한 요리를 이루는 카드 수 제한. 재료가 너무 많으면 '냉장고 털이'가 되어 영양 점수만 쌓이는 것을 막는다.",
+    "minIngredients": 1,
+    "maxIngredients": 3,
+    "maxSeasonings": 3,
+    "cookwareCount": 1
+  },
+  "validity": {
+    "about": "요리가 '현실적으로 성립하는가'를 가르는 규칙. 하나라도 어기면 그 조합은 요리로 인정하지 않는다.",
+    "rawForbidsNeedsHeat": true,
+    "methodRequirements": [
+      {
+        "method": "stirfry",
+        "anyOf": [
+          "seasoning:flavor:fat",
+          "ingredient:tag:meat"
+        ],
+        "reason": "볶음은 기름(기름 양념 또는 기름이 나오는 고기)이 있어야 한다"
+      },
+      {
+        "method": "bake",
+        "anyOf": [
+          "ingredient:cat:protein",
+          "ingredient:cat:grain",
+          "ingredient:tag:root"
+        ],
+        "reason": "굽기는 단백질·곡물·뿌리채소처럼 구울 거리가 있어야 한다"
+      },
+      {
+        "method": "steam",
+        "anyOf": [
+          "ingredient:cat:protein",
+          "ingredient:cat:grain",
+          "ingredient:tag:root",
+          "ingredient:cat:vegetable"
+        ],
+        "reason": "찜은 찔 재료가 있어야 한다"
+      },
+      {
+        "method": "boil",
+        "anyOf": [
+          "ingredient:cat:protein",
+          "ingredient:cat:grain",
+          "ingredient:cat:vegetable"
+        ],
+        "reason": "끓이기는 국물을 낼 재료가 있어야 한다"
+      }
+    ],
+    "forbiddenPairs": [
+      {
+        "a": "ingredient:cat:fruit",
+        "b": "seasoning:flavor:fermented",
+        "reason": "과일에 된장·고추장은 현실 요리로 보기 어렵다"
+      },
+      {
+        "a": "ingredient:cat:fruit",
+        "b": "ingredient:tag:meat",
+        "reason": "과일과 고기를 한 접시에 볶거나 끓이는 조합은 기본 요리로 인정하지 않는다"
+      },
+      {
+        "a": "ingredient:tag:seafood",
+        "b": "ingredient:tag:meat",
+        "reason": "해산물과 육류를 한 번에 섞는 조합은 인정하지 않는다"
+      },
+      {
+        "a": "ingredient:cat:fruit",
+        "b": "cookware:method:boil",
+        "reason": "과일을 냄비에 끓이는 요리는 인정하지 않는다"
+      }
+    ]
+  },
+  "recipes": {
+    "about": "이름 있는 요리. 조합이 성립한 뒤 위에서부터 처음 맞는 요리 이름과 배수를 붙인다. 아무것도 안 맞으면 '즉흥 요리'(배수 1.0).",
+    "improvisedName": "주방장 즉흥 요리",
+    "list": [
+      {
+        "id": "kimchi_stew",
+        "name": "김치찌개",
+        "methods": [
+          "boil"
+        ],
+        "ingredients": [
+          {
+            "anyOf": [
+              "id:kimchi"
+            ]
+          },
+          {
+            "anyOf": [
+              "id:pork",
+              "id:tofu"
+            ]
+          }
+        ],
+        "seasonings": [],
+        "multiplier": 1.4
+      },
+      {
+        "id": "doenjang_stew",
+        "name": "된장찌개",
+        "methods": [
+          "boil"
+        ],
+        "ingredients": [
+          {
+            "anyOf": [
+              "cat:vegetable",
+              "id:tofu"
+            ]
+          }
+        ],
+        "seasonings": [
+          {
+            "anyOf": [
+              "id:doenjang"
+            ]
+          }
+        ],
+        "multiplier": 1.35
+      },
+      {
+        "id": "jeyuk",
+        "name": "제육볶음",
+        "methods": [
+          "stirfry"
+        ],
+        "ingredients": [
+          {
+            "anyOf": [
+              "id:pork"
+            ]
+          }
+        ],
+        "seasonings": [
+          {
+            "anyOf": [
+              "id:gochujang"
+            ]
+          }
+        ],
+        "multiplier": 1.4
+      },
+      {
+        "id": "fried_rice",
+        "name": "볶음밥",
+        "methods": [
+          "stirfry"
+        ],
+        "ingredients": [
+          {
+            "anyOf": [
+              "id:rice"
+            ]
+          },
+          {
+            "anyOf": [
+              "cat:vegetable",
+              "id:egg"
+            ]
+          }
+        ],
+        "seasonings": [],
+        "multiplier": 1.3
+      },
+      {
+        "id": "tomato_egg",
+        "name": "토마토 달걀볶음",
+        "methods": [
+          "stirfry"
+        ],
+        "ingredients": [
+          {
+            "anyOf": [
+              "id:tomato"
+            ]
+          },
+          {
+            "anyOf": [
+              "id:egg"
+            ]
+          }
+        ],
+        "seasonings": [],
+        "multiplier": 1.35
+      },
+      {
+        "id": "salmon_salad",
+        "name": "연어 샐러드",
+        "methods": [
+          "raw"
+        ],
+        "ingredients": [
+          {
+            "anyOf": [
+              "id:salmon"
+            ]
+          },
+          {
+            "anyOf": [
+              "cat:vegetable"
+            ]
+          }
+        ],
+        "seasonings": [
+          {
+            "anyOf": [
+              "flavor:sour",
+              "flavor:salty"
+            ]
+          }
+        ],
+        "multiplier": 1.35
+      },
+      {
+        "id": "namul",
+        "name": "나물무침",
+        "methods": [
+          "boil",
+          "raw"
+        ],
+        "ingredients": [
+          {
+            "anyOf": [
+              "tag:leafy"
+            ]
+          }
+        ],
+        "seasonings": [
+          {
+            "anyOf": [
+              "id:sesame_oil"
+            ]
+          },
+          {
+            "anyOf": [
+              "flavor:salty"
+            ]
+          }
+        ],
+        "multiplier": 1.25
+      },
+      {
+        "id": "roast_chicken",
+        "name": "치킨 구이",
+        "methods": [
+          "bake"
+        ],
+        "ingredients": [
+          {
+            "anyOf": [
+              "id:chicken"
+            ]
+          }
+        ],
+        "seasonings": [
+          {
+            "anyOf": [
+              "flavor:fat",
+              "flavor:salty"
+            ]
+          }
+        ],
+        "multiplier": 1.3
+      },
+      {
+        "id": "noodle_soup",
+        "name": "잔치국수",
+        "methods": [
+          "boil"
+        ],
+        "ingredients": [
+          {
+            "anyOf": [
+              "id:noodle"
+            ]
+          }
+        ],
+        "seasonings": [
+          {
+            "anyOf": [
+              "flavor:salty"
+            ]
+          }
+        ],
+        "multiplier": 1.2
+      },
+      {
+        "id": "steamed_egg",
+        "name": "달걀찜",
+        "methods": [
+          "steam"
+        ],
+        "ingredients": [
+          {
+            "anyOf": [
+              "id:egg"
+            ]
+          }
+        ],
+        "seasonings": [
+          {
+            "anyOf": [
+              "flavor:salty"
+            ]
+          }
+        ],
+        "multiplier": 1.2
+      },
+      {
+        "id": "steamed_potato",
+        "name": "찐 감자",
+        "methods": [
+          "steam"
+        ],
+        "ingredients": [
+          {
+            "anyOf": [
+              "id:potato"
+            ]
+          }
+        ],
+        "seasonings": [],
+        "multiplier": 1.1
+      },
+      {
+        "id": "fruit_salad",
+        "name": "과일 샐러드",
+        "methods": [
+          "raw"
+        ],
+        "ingredients": [
+          {
+            "anyOf": [
+              "cat:fruit"
+            ],
+            "min": 2
+          }
+        ],
+        "seasonings": [],
+        "multiplier": 1.15
+      },
+      {
+        "id": "toast",
+        "name": "토스트",
+        "methods": [
+          "bake",
+          "stirfry"
+        ],
+        "ingredients": [
+          {
+            "anyOf": [
+              "id:bread"
+            ]
+          }
+        ],
+        "seasonings": [],
+        "multiplier": 1.1
+      }
+    ]
+  },
+  "synergies": {
+    "about": "맛·조건이 맞을 때 곱해지는 배수. 맞는 것은 모두 곱한다. 1보다 작은 것은 맛이 부딪히거나 날씨와 안 맞는 경우다.",
+    "list": [
+      {
+        "id": "umami_salt",
+        "label": "감칠맛+짠맛",
+        "when": {
+          "flavorsAll": [
+            "salty",
+            "umami"
+          ]
+        },
+        "multiplier": 1.15
+      },
+      {
+        "id": "sweet_salty",
+        "label": "단짠",
+        "when": {
+          "flavorsAll": [
+            "sweet",
+            "salty"
+          ]
+        },
+        "multiplier": 1.2
+      },
+      {
+        "id": "fat_aroma",
+        "label": "기름+향",
+        "when": {
+          "flavorsAll": [
+            "fat",
+            "aromatic"
+          ]
+        },
+        "multiplier": 1.1
+      },
+      {
+        "id": "sour_seafood",
+        "label": "새콤 해산물",
+        "when": {
+          "flavorsAll": [
+            "sour"
+          ],
+          "ingredients": [
+            {
+              "anyOf": [
+                "tag:seafood"
+              ]
+            }
+          ]
+        },
+        "multiplier": 1.2
+      },
+      {
+        "id": "double_ferment",
+        "label": "발효 겹침",
+        "when": {
+          "flavorsAll": [
+            "fermented"
+          ],
+          "ingredients": [
+            {
+              "anyOf": [
+                "tag:fermented"
+              ]
+            }
+          ]
+        },
+        "multiplier": 1.15
+      },
+      {
+        "id": "mushroom_umami",
+        "label": "버섯 감칠맛",
+        "when": {
+          "flavorsAll": [
+            "umami"
+          ],
+          "ingredients": [
+            {
+              "anyOf": [
+                "tag:fungi"
+              ]
+            }
+          ]
+        },
+        "multiplier": 1.1
+      },
+      {
+        "id": "flavor_clash",
+        "label": "맛 과부하",
+        "when": {
+          "flavorCountAtLeast": 6
+        },
+        "multiplier": 0.8
+      },
+      {
+        "id": "hot_day_raw",
+        "label": "더운 날 시원하게",
+        "when": {
+          "methods": [
+            "raw"
+          ],
+          "weather": {
+            "tempMaxAtLeast": 28
+          }
+        },
+        "multiplier": 1.2
+      },
+      {
+        "id": "hot_day_boil",
+        "label": "더운 날 국물",
+        "when": {
+          "methods": [
+            "boil"
+          ],
+          "weather": {
+            "tempMaxAtLeast": 28
+          }
+        },
+        "multiplier": 0.9
+      },
+      {
+        "id": "cold_day_boil",
+        "label": "추운 날 국물",
+        "when": {
+          "methods": [
+            "boil",
+            "steam"
+          ],
+          "weather": {
+            "tempMaxAtMost": 5
+          }
+        },
+        "multiplier": 1.25
+      },
+      {
+        "id": "cold_day_raw",
+        "label": "추운 날 찬 음식",
+        "when": {
+          "methods": [
+            "raw"
+          ],
+          "weather": {
+            "tempMaxAtMost": 5
+          }
+        },
+        "multiplier": 0.9
+      },
+      {
+        "id": "rainy_stirfry",
+        "label": "비 오는 날 지글지글",
+        "when": {
+          "methods": [
+            "stirfry"
+          ],
+          "weather": {
+            "rainy": true
+          }
+        },
+        "multiplier": 1.15
+      }
+    ]
+  },
+  "freshness": {
+    "about": "남은 유통기한(D-Day)에 따른 상태. 화면의 D-숫자는 남은 일수의 버림값이다. D-1(1일 이상 2일 미만)은 골든타임으로 '버려지기 직전에 알뜰하게 쓴' 보너스, D-0(0 초과 1일 미만)은 임박으로 맛이 떨어져 감점·폐기 위험 경고, 0 이하는 폐기: 요리에 못 쓰고 바로 버려지며 점수·컨디션 벌점(D-1 골든타임·D-0 임박 표시는 사용자 결정).",
+    "goldenMinDays": 1,
+    "goldenMaxDays": 2,
+    "goldenMultiplier": 1.1,
+    "imminentMultiplier": 0.9,
+    "wastePenaltyPerCard": -5
+  },
+  "weatherDecay": {
+    "about": "날씨가 유통기한을 얼마나 깎는지. 기본은 하루 1일이고 끼니마다 그날 감소량의 1/끼니수만큼 차감한다(매 턴 차감은 사용자 결정). 온도는 Q10 경험칙(온도가 10도 오르면 미생물·효소 반응 속도가 약 2배)을 따르고, 습도·비는 게임용 가산값이다(근거 없음). 재료의 perishability(0~1)가 클수록 날씨 영향을 많이 받는다.",
+    "referenceTempC": 20,
+    "q10": 2,
+    "humidityThresholdPct": 75,
+    "humidityAdd": 0.2,
+    "rainAdd": 0.1,
+    "minDailyDecay": 0.5,
+    "maxDailyDecay": 3
+  },
+  "nutrition": {
+    "about": "영양 기본점수. 한 끼 목표치 대비 채운 비율로 점수를 매긴다. 목표의 1배를 넘으면 넘친 만큼 절반씩 깎아 한 영양소 몰빵을 막는다. 최근 끼니에서 모자랐던 영양소는 가중치를 올려 '식단 흐름'을 반영한다.",
+    "targets": {
+      "carb": 4,
+      "protein": 3.5,
+      "fat": 1.5,
+      "fiber": 2,
+      "vitamin": 2.5
+    },
+    "weight": 10,
+    "overCap": 1.5,
+    "overPenaltyRate": 0.5,
+    "recentMeals": 3,
+    "deficitWeightBoost": 1,
+    "balanceBonus": 10,
+    "balanceCategories": [
+      [
+        "grain"
+      ],
+      [
+        "protein"
+      ],
+      [
+        "vegetable",
+        "fruit"
+      ]
+    ]
+  },
+  "variety": {
+    "about": "최근 식단 흐름: 같은 요리·같은 주 단백질을 연달아 먹으면 배수를 깎는다.",
+    "lookback": 2,
+    "repeatDishMultiplier": 0.8,
+    "repeatProteinMultiplier": 0.9
+  },
+  "multiplierCap": {
+    "about": "곱연산 배수가 끝없이 커지는 것을 막는 상한·하한.",
+    "max": 4,
+    "min": 0.3
+  }
+}

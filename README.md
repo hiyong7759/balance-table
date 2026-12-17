@@ -1,0 +1,40 @@
+# balance-table
+
+한 끼의 영양 균형과 맛 시너지로 7일(21끼)을 버티는 요리 덱 빌딩 게임 프로토타입.
+점수·규칙은 모두 룰 엔진(코드)이 정하고, 소형 AI는 엉뚱한 주방장 멘트만 만든다.
+
+## 실행
+
+```
+npm install
+npm run play -- --weather preset:heatwave      # 직접 플레이(터미널)
+npm run auto -- --seed 1 --weather preset:mild --log   # 자동 플레이 + 끼니별 D-Day 로그
+npm test                                       # 테스트
+```
+
+| 옵션 | 뜻 |
+|---|---|
+| `--weather live` | Open-Meteo 실제 예보(기본). 실패하면 계절 기반 가상 날씨 |
+| `--weather synthetic` | 가상 날씨(시드 고정) |
+| `--weather preset:<mild\|heatwave\|monsoon\|coldwave>` | `data/weather-presets.json`의 7일 시험 날씨 |
+| `--days 7` `--seed 42` `--start 2026-12-17` `--lat` `--lon` | 기간·난수 시드·시작일·위치 |
+| `--ai mock` | 정상/깨진 응답/시간 초과를 섞는 가짜 AI(폴백 시험) |
+| `--ai http://localhost:8080 --ai-model 이름` | OpenAI 호환 로컬 서버(llama.cpp·Ollama 등)의 소형 모델 |
+| `--log` `--verbose` | 끼니별 D-Day 차감 로그 / AI 폴백 이유 |
+
+## 구조
+
+| 파일 | 하는 일 |
+|---|---|
+| `data/cards.json` | 본재료·양념·가열기구 카드 |
+| `data/rules.json` | 모든 규칙 숫자(한 판 길이, 성립 규칙, 레시피, 시너지, 신선도, 날씨 감소, 영양, 컨디션, 클리어 조건) |
+| `data/weather-presets.json` | 7일 시험 날씨 |
+| `data/fallback-lines.json` | AI 폴백 멘트 |
+| `src/cook.ts` | 요리 성립 검사, 영양 기본점수 × 곱연산 배수 |
+| `src/freshness.ts` | 날씨 → 유통기한 감소, D-Day 상태 |
+| `src/engine.ts` | 7일·21끼 진행, 미리보기, 상태 표시값 |
+| `src/settlement.ts` | 일일 결산(컨디션), 승패 판정 |
+| `src/weather.ts` | 실제 예보·가상 날씨·프리셋 |
+| `src/ai/` | AI 프롬프트, 응답 검사, 폴백, 연결 방법 |
+| `src/solver.ts` | 가능한 요리 전부 따지기(힌트·자동 플레이) |
+| `src/cli.ts` | 터미널 화면 |
