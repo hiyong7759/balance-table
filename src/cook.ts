@@ -30,6 +30,8 @@ export interface DishInput {
 export interface CookContext {
   weather: DayWeather;
   history: MealRecord[];
+  // 같은 재료 조합의 영양 점수를 여러 번 계산하지 않게 하는 저장소(힌트·자동 플레이처럼 조합을 많이 따질 때만).
+  nutritionCache?: Map<string, NutrientBreakdown>;
 }
 
 // 'ingredient:cat:protein', 'seasoning:flavor:fat', 'cookware:method:boil' 같은 규칙 문자열을 조합에 비춰 본다.
@@ -183,9 +185,11 @@ export function capMultiplier(product: number, data: GameData): number {
 }
 
 // 성립한 요리의 점수를 확정한다. 성립하지 않으면 예외를 던지므로 먼저 validateDish로 거른다.
-export function scoreDish(dish: DishInput, ctx: CookContext, data: GameData): DishResult {
-  const v = validateDish(dish, data);
-  if (!v.ok) throw new Error(`성립하지 않는 요리: ${v.errors.join(', ')}`);
+export function scoreDish(dish: DishInput, ctx: CookContext, data: GameData, alreadyValidated = false): DishResult {
+  if (!alreadyValidated) {
+    const v = validateDish(dish, data);
+    if (!v.ok) throw new Error(`성립하지 않는 요리: ${v.errors.join(', ')}`);
+  }
   const rules = data.rules;
   const cards = dish.ingredients.map((i) => i.card);
   const multipliers: AppliedMultiplier[] = [];
@@ -212,7 +216,12 @@ export function scoreDish(dish: DishInput, ctx: CookContext, data: GameData): Di
   }
 
   const totalMultiplier = capMultiplier(multipliers.reduce((p, m) => p * m.value, 1), data);
-  const nutrition = nutritionScore(cards, ctx.history, data);
+  const key = cards.map((c) => c.id).sort().join(',');
+  let nutrition = ctx.nutritionCache?.get(key);
+  if (!nutrition) {
+    nutrition = nutritionScore(cards, ctx.history, data);
+    ctx.nutritionCache?.set(key, nutrition);
+  }
   return {
     recipeId: recipe?.id ?? null,
     dishName: recipe?.name ?? rules.recipes.improvisedName,

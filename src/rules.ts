@@ -62,10 +62,10 @@ export interface Rules {
   };
   economy: {
     startingMoney: number;
-    skipBasketReward: number;
     goldenIngredientReward: number;
     noWasteDayReward: number;
     gradeRewards: Record<string, number>;
+    lowStock: { seasoningUses: number; cookwareDurability: number };
   };
   limits: { minIngredients: number; seasoningUsePerDish: number; cookwareUsePerDish: number };
   validity: {

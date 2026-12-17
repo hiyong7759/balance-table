@@ -112,7 +112,7 @@ function showTurnEnd(state: GameState, s: TurnSummary, data: GameData): void {
 
 function showMarket(state: GameState, data: GameData): void {
   console.log(`\n══ ${statusView(state, data).progress.replace(/ - .*/, '')} 아침 장보기 | ${describeWeather(currentWeather(state))}`);
-  console.log(`   가진 돈 ${state.money.toLocaleString()}원 · 냉장고 ${state.pantry.length}칸 · 장바구니는 하나 공짜, 건너뛰면 +${data.rules.economy.skipBasketReward.toLocaleString()}원`);
+  console.log(`   가진 돈 ${state.money.toLocaleString()}원 · 냉장고 ${state.pantry.length}칸 · 장바구니는 하나 공짜`);
   state.marketOffers!.forEach((o, i) => {
     const items = `[${o.themeName}] ` + o.ingredients.map((id) => data.ingredient.get(id)!.name).join(', ');
     const extra = o.seasoningId ? ` + 양념 ${data.seasoning.get(o.seasoningId)!.name}` : o.cookwareId ? ` + 도구 ${data.cookware.get(o.cookwareId)!.name}` : '';
@@ -165,7 +165,7 @@ async function interactive(state: GameState, data: GameData, provider: Commentar
     while (phaseOf(state) !== 'finished') {
       if (phaseOf(state) === 'market') {
         showMarket(state, data);
-        const a = (await rl.question('바구니 번호(0=건너뛰고 돈 받기, b=가게): ')).trim();
+        const a = (await rl.question('바구니 번호(b=가게): ')).trim();
         if (a === 'b') {
           const items = shopItems(data);
           items.forEach((it, i) => console.log(`  ${i + 1}. ${it.label} — ${it.price.toLocaleString()}원`));
@@ -181,9 +181,9 @@ async function interactive(state: GameState, data: GameData, provider: Commentar
           continue;
         }
         const n = Number(a);
-        if (!Number.isInteger(n) || n < 0 || n > state.marketOffers!.length) continue;
+        if (!Number.isInteger(n) || n < 1 || n > state.marketOffers!.length) continue;
         try {
-          chooseOffer(state, n === 0 ? null : n - 1, data);
+          chooseOffer(state, n - 1, data);
         } catch (e) {
           console.log(`  ✗ ${(e as Error).message}`);
         }

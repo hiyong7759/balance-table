@@ -1,6 +1,7 @@
-// 한 판(7일·21끼)의 진행을 관리한다: 아침 장보기(특색 있는 장바구니 3개 중 하나를 냉장고로) → 끼니마다 냉장고에서
-// 정해진 개수까지 골라 꺼내 요리 1개 → 끼니 끝 유통기한 차감
-// → 저녁 뒤 일일 결산(컨디션) → 다음 날 날씨로 갱신 → 7일 뒤 승패 판정. 컨디션이 0이 되면 그 자리에서 끝난다.
+// 한 판(7일·21끼)의 진행을 관리한다: 아침 장보기(번 돈으로 가게에서 양념·도구를 사고, 특색 있는 장바구니 3개 중
+// 하나를 공짜로 냉장고에) → 끼니마다 냉장고에서 정해진 개수까지 골라 꺼내 요리 1개(골든타임 재료를 쓰면 돈)
+// → 끼니 끝 유통기한 차감 → 저녁 뒤 일일 결산(컨디션·돈) → 다음 날 날씨로 갱신 → 7일 뒤 승패 판정.
+// 컨디션이 0이 되면 그 자리에서 끝난다.
 // 화면(CLI)과 AI는 이 함수들만 불러 상태를 바꾸고, 점수와 규칙 판단은 cook.ts에 맡긴다.
 
 import type { DailySettlement, DayWeather, DishResult, DishSelection, FreshnessState, GameState, MarketOffer, MultiplierCategory, OwnedCookware, OwnedSeasoning, PantryItem } from './types.ts';
@@ -123,18 +124,14 @@ function earn(state: GameState, reason: string, amount: number): void {
   state.earnings.push({ day: state.dayIndex, reason, amount });
 }
 
-// 장바구니 하나를 공짜로 골라 냉장고에 넣는다. null이면 건너뛰고 재료 대신 돈을 받는다. 그다음 첫 끼를 시작한다.
-export function chooseOffer(state: GameState, index: number | null, data: GameData): void {
+// 장바구니 하나를 공짜로 골라 냉장고에 넣는다(건너뛰기 없음). 그다음 첫 끼를 시작한다.
+export function chooseOffer(state: GameState, index: number, data: GameData): void {
   if (phaseOf(state) !== 'market') throw new Error('지금은 장보기 차례가 아니다');
-  if (index === null) {
-    earn(state, '장바구니 건너뜀', data.rules.economy.skipBasketReward);
-  } else {
-    const offer = state.marketOffers![index];
-    if (!offer) throw new Error(`없는 장바구니 번호: ${index}`);
-    for (const id of offer.ingredients) state.pantry.push(newItem(state, id, data));
-    if (offer.seasoningId) gainSeasoning(state, offer.seasoningId, data);
-    if (offer.cookwareId) gainCookware(state, offer.cookwareId, data);
-  }
+  const offer = state.marketOffers![index];
+  if (!offer) throw new Error(`없는 장바구니 번호: ${index}`);
+  for (const id of offer.ingredients) state.pantry.push(newItem(state, id, data));
+  if (offer.seasoningId) gainSeasoning(state, offer.seasoningId, data);
+  if (offer.cookwareId) gainCookware(state, offer.cookwareId, data);
   state.marketOffers = null;
   startTurn(state);
 }
@@ -308,7 +305,8 @@ export function endTurn(state: GameState, data: GameData): TurnSummary {
   state.score += settled.bonusScore;
   const eco = data.rules.economy;
   earn(state, `결산: ${settled.grade}`, eco.gradeRewards[settled.grade] ?? 0);
-  if (!state.wasteLog.some((w) => w.day === state.dayIndex)) earn(state, '버린 재료 없는 하루', eco.noWasteDayReward);
+  const cookedAll = state.history.filter((h) => h.day === state.dayIndex && !h.skipped).length === data.rules.session.mealsPerDay;
+  if (cookedAll && !state.wasteLog.some((w) => w.day === state.dayIndex)) earn(state, '세 끼 다 먹고 버린 재료 없는 하루', eco.noWasteDayReward);
   const nextWeather = state.forecast[state.dayIndex + 1] ?? null;
   const settlement: DailySettlement = { ...settled, conditionAfter: state.condition, nextWeather };
   state.settlements.push(settlement);

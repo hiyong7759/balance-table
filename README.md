@@ -11,6 +11,7 @@ npm run build:web                              # 웹 화면 → dist/index.html 
 npm run play -- --weather preset:heatwave      # 직접 플레이(터미널)
 npm run auto -- --seed 1 --weather preset:mild --log   # 자동 플레이 + 끼니별 D-Day 로그
 npm test                                       # 테스트
+npm run balance                                # 밸런스 기준(data/balance.json) 측정, --set 경로=값 으로 시험, --apply 로 목표 점수 반영
 ```
 
 | 옵션 | 뜻 |
@@ -30,6 +31,7 @@ npm test                                       # 테스트
 |---|---|
 | `data/cards.json` | 본재료·양념·가열기구 카드 |
 | `data/rules.json` | 모든 규칙 숫자(한 판 길이, 성립 규칙, 레시피, 시너지, 신선도, 날씨 감소, 영양, 컨디션, 클리어 조건) |
+| `data/balance.json` | 밸런스 판단 기준(돈·가게·신선도가 점수에 보이는지, 클리어 비율 등) |
 | `data/weather-presets.json` | 7일 시험 날씨 |
 | `data/fallback-lines.json` | AI 폴백 멘트 |
 | `src/cook.ts` | 요리 성립 검사, 영양 기본점수 × 곱연산 배수 |
@@ -38,6 +40,7 @@ npm test                                       # 테스트
 | `src/settlement.ts` | 일일 결산(컨디션), 승패 판정 |
 | `src/weather.ts` | 실제 예보·가상 날씨·프리셋 |
 | `src/ai/` | AI 프롬프트, 응답 검사, 폴백, 연결 방법 |
+| `src/sim.ts`, `scripts/balance.ts` | 자동 플레이 전략 4가지와 밸런스 측정기 |
 | `src/solver.ts` | 가능한 요리 전부 따지기(힌트·자동 플레이) |
 | `src/cli.ts` | 터미널 화면 |
 | `src/web/main.ts`, `web/index.html` | 웹 화면(같은 룰 엔진을 브라우저에서 실행) |
