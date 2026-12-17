@@ -77,6 +77,7 @@ export function createGame(data: GameData, seed: number, forecast: DayWeather[])
     score: 0,
     wasteLog: [],
     marketOffers: null,
+    money: data.rules.market.startingMoney,
     nextUid: 1,
     finished: false,
     condition: data.rules.condition.start,
@@ -93,6 +94,7 @@ export function createGame(data: GameData, seed: number, forecast: DayWeather[])
 // 테마에 맞는 양념·도구가 하나 붙을 수 있다(양념·도구 구분은 카드 목록에서 찾는다).
 function startDay(state: GameState, data: GameData): void {
   const m = data.rules.market;
+  state.money += m.dailyAllowance;
   state.marketOffers = withRng(state, (rng) =>
     rng
       .shuffle(m.themes)
@@ -103,23 +105,35 @@ function startDay(state: GameState, data: GameData): void {
           themeName: t.name,
           themeAbout: t.about,
           ingredients: rng.shuffle(t.pool).slice(0, m.ingredientsPerBundle),
+          price: 0,
         };
         if (t.extras.length && rng.next() < m.extraCardChance) {
           const extra = rng.pick(t.extras);
           if (data.cookware.has(extra)) offer.cookwareId = extra;
           else offer.seasoningId = extra;
         }
+        offer.price = offerPrice(offer, data);
         return offer;
       }),
   );
 }
 
-// 장바구니 하나를 냉장고에 넣는다(null이면 건너뜀). 그다음 첫 끼를 시작한다.
+// 바구니 값 = 안에 든 본재료·양념·도구 값의 합.
+export function offerPrice(o: Omit<MarketOffer, 'price'>, data: GameData): number {
+  let p = o.ingredients.reduce((s, id) => s + data.ingredient.get(id)!.price, 0);
+  if (o.seasoningId) p += data.seasoning.get(o.seasoningId)!.price;
+  if (o.cookwareId) p += data.cookware.get(o.cookwareId)!.price;
+  return p;
+}
+
+// 장바구니 하나를 사서 냉장고에 넣는다(null이면 건너뛰고 돈을 아낀다). 가진 돈보다 비싸면 살 수 없다. 그다음 첫 끼를 시작한다.
 export function chooseOffer(state: GameState, index: number | null, data: GameData): void {
   if (phaseOf(state) !== 'market') throw new Error('지금은 장보기 차례가 아니다');
   if (index !== null) {
     const offer = state.marketOffers![index];
     if (!offer) throw new Error(`없는 장바구니 번호: ${index}`);
+    if (offer.price > state.money) throw new Error(`돈이 모자란다 (${offer.price.toLocaleString()}원 > 가진 돈 ${state.money.toLocaleString()}원)`);
+    state.money -= offer.price;
     for (const id of offer.ingredients) state.pantry.push(newItem(state, id, data));
     if (offer.seasoningId) gainSeasoning(state, offer.seasoningId, data);
     if (offer.cookwareId) gainCookware(state, offer.cookwareId, data);

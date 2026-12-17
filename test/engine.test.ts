@@ -7,7 +7,7 @@ import { loadGameData } from '../src/rules.ts';
 import { validateDish, scoreDish, type DishInput } from '../src/cook.ts';
 import { dailyDecay, dDayLabel, freshnessState } from '../src/freshness.ts';
 import { chooseOffer, cook, createGame, endTurn, phaseOf, previewDish, statusView } from '../src/engine.ts';
-import { bestDish } from '../src/solver.ts';
+import { bestDish, suggestOffer } from '../src/solver.ts';
 import { judgeRun } from '../src/settlement.ts';
 import { presetForecast } from '../src/weather.ts';
 import type { DayWeather, GameState } from '../src/types.ts';
@@ -28,7 +28,8 @@ function dish(ingredients: string[], seasonings: string[], cookware: string, dDa
 function playAuto(state: GameState): void {
   while (phaseOf(state) !== 'finished') {
     if (phaseOf(state) === 'market') {
-      chooseOffer(state, 0, data);
+      const pick = suggestOffer(state, data);
+      chooseOffer(state, pick < 0 ? null : pick, data);
       continue;
     }
     const best = bestDish(state, data);
@@ -86,7 +87,7 @@ test('신선도 상태와 D-Day 표시: D-1 골든타임, D-0 임박, 0 이하 �
 
 test('미리보기는 상태를 바꾸지 않고, 실제 완성 점수와 같다', () => {
   const state = createGame(data, 11, presetForecast('mild', { days: 7, startDate: '2026-12-17' }));
-  chooseOffer(state, 0, data);
+  chooseOffer(state, null, data);
   const best = bestDish(state, data)!;
   const before = JSON.stringify(state);
   const p = previewDish(state, best.selection, data);
@@ -100,7 +101,7 @@ test('미리보기는 상태를 바꾸지 않고, 실제 완성 점수와 같다
 
 test('미리보기: 도구를 안 골라도 재료만으로 영양 점수를 보여 준다', () => {
   const state = createGame(data, 11, presetForecast('mild', { days: 7, startDate: '2026-12-17' }));
-  chooseOffer(state, 0, data);
+  chooseOffer(state, null, data);
   const p = previewDish(state, { ingredientUids: [state.pantry[0].uid], seasoningIds: [], cookwareId: '' }, data);
   assert.equal(p.valid, false);
   assert.ok(p.errors.includes('가열기구를 고르세요'));
@@ -109,7 +110,7 @@ test('미리보기: 도구를 안 골라도 재료만으로 영양 점수를 보
 
 test('상태 표시: Day X / 7 - 아침, 냉장고 전체를 기한 짧은 순으로, 골든타임·경고 표시', () => {
   const state = createGame(data, 5, presetForecast('mild', { days: 7, startDate: '2026-12-17' }));
-  chooseOffer(state, 0, data);
+  chooseOffer(state, null, data);
   state.pantry[3].dDay = 1.2;
   state.pantry[5].dDay = 0.3;
   const v = statusView(state, data);
@@ -139,7 +140,7 @@ test('한 판: 7일 21끼를 돌고, 하루 7번 결산하고, 승패가 정해�
 
 test('끼니마다 유통기한이 그날 감소량의 1/3씩 줄어든다', () => {
   const state = createGame(data, 3, presetForecast('heatwave', { days: 7, startDate: '2026-12-17' }));
-  chooseOffer(state, 0, data);
+  chooseOffer(state, null, data);
   const item = state.pantry[0];
   const before = item.dDay;
   endTurn(state, data);
@@ -150,7 +151,7 @@ test('끼니마다 유통기한이 그날 감소량의 1/3씩 줄어든다', () 
 
 test('컨디션이 0이 되면 즉시 게임 오버', () => {
   const state = createGame(data, 9, presetForecast('mild', { days: 7, startDate: '2026-12-17' }));
-  chooseOffer(state, 0, data);
+  chooseOffer(state, null, data);
   state.condition = 10;
   const s = endTurn(state, data); // 요리 없이 끝 = 끼니 거름
   assert.equal(s.skipped, true);
@@ -160,7 +161,7 @@ test('컨디션이 0이 되면 즉시 게임 오버', () => {
 
 test('클리어는 목표 점수만 본다(끼니를 걸러도 컨디션이 낮아도 점수만 넘으면 클리어)', () => {
   const state = createGame(data, 42, presetForecast('mild', { days: 1, startDate: '2026-12-17' }));
-  chooseOffer(state, 0, data);
+  chooseOffer(state, null, data);
   endTurn(state, data); // 한 끼 거름
   playAuto(state);
   assert.equal(state.outcome?.result, state.score >= data.rules.clear.targetScore ? 'clear' : 'fail');
@@ -203,9 +204,33 @@ test('장바구니: 하루 3개가 서로 다른 테마이고, 바구니 안 재
   }
 });
 
+test('예산: 매일 생활비가 들어오고, 산 바구니 값만큼 줄고, 비싸면 못 사고, 건너뛰면 돈이 남는다', () => {
+  const m = data.rules.market;
+  const state = createGame(data, 3, presetForecast('mild', { days: 7, startDate: '2026-12-17' }));
+  assert.equal(state.money, m.startingMoney + m.dailyAllowance);
+  for (const o of state.marketOffers!) {
+    const sum = o.ingredients.reduce((s, id) => s + data.ingredient.get(id)!.price, 0)
+      + (o.seasoningId ? data.seasoning.get(o.seasoningId)!.price : 0) + (o.cookwareId ? data.cookware.get(o.cookwareId)!.price : 0);
+    assert.equal(o.price, sum);
+  }
+  state.marketOffers![0].price = state.money + 1;
+  assert.throws(() => chooseOffer(state, 0, data), /돈이 모자란다/);
+  const before = state.money;
+  chooseOffer(state, null, data); // 건너뛰기
+  assert.equal(state.money, before);
+  while (phaseOf(state) !== 'market') endTurn(state, data);
+  assert.equal(state.money, before + m.dailyAllowance, '남은 돈은 다음 날로 넘어간다');
+  const cheap = state.marketOffers!.reduce((a, b) => (a.price <= b.price ? a : b));
+  const i = state.marketOffers!.indexOf(cheap);
+  const had = state.money;
+  chooseOffer(state, i, data);
+  assert.equal(state.money, had - cheap.price);
+});
+
 test('장바구니 하나만 냉장고로 들어간다', () => {
   const state = createGame(data, 3, presetForecast('mild', { days: 7, startDate: '2026-12-17' }));
   const before = state.pantry.length;
+  state.money = 1_000_000;
   const offer = state.marketOffers![1];
   chooseOffer(state, 1, data);
   assert.equal(state.pantry.length, before + offer.ingredients.length);
@@ -214,7 +239,7 @@ test('장바구니 하나만 냉장고로 들어간다', () => {
 
 test('한 끼에 냉장고에서 꺼낼 수 있는 개수를 넘으면 요리 안 됨', () => {
   const state = createGame(data, 3, presetForecast('mild', { days: 7, startDate: '2026-12-17' }));
-  chooseOffer(state, 0, data);
+  chooseOffer(state, null, data);
   const limit = data.rules.session.takeOutLimit;
   const uids = state.pantry.slice(0, limit + 1).map((p) => p.uid);
   const out = cook(state, { ingredientUids: uids, seasoningIds: [], cookwareId: 'pot' }, data);
@@ -226,7 +251,7 @@ test('장보기: 가진 양념은 용량을 채우고, 가진 도구는 내구�
   const state = createGame(data, 8, presetForecast('mild', { days: 7, startDate: '2026-12-17' }));
   state.seasonings.find((o) => o.id === 'soy')!.usesLeft = 2;
   state.cookware.find((o) => o.id === 'pan')!.durabilityLeft = 1;
-  const t = { themeId: 't', themeName: '시험', themeAbout: '' };
+  const t = { themeId: 't', themeName: '시험', themeAbout: '', price: 0 };
   state.marketOffers = [{ ...t, ingredients: [], seasoningId: 'soy' }, { ...t, ingredients: [], cookwareId: 'pan' }];
   chooseOffer(state, 0, data);
   assert.equal(state.seasonings.find((o) => o.id === 'soy')!.usesLeft, 2 + data.seasoning.get('soy')!.capacity);

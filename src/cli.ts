@@ -112,10 +112,11 @@ function showTurnEnd(state: GameState, s: TurnSummary, data: GameData): void {
 
 function showMarket(state: GameState, data: GameData): void {
   console.log(`\n══ ${statusView(state, data).progress.replace(/ - .*/, '')} 아침 장보기 | ${describeWeather(currentWeather(state))}`);
+  console.log(`   가진 돈 ${state.money.toLocaleString()}원 (매일 +${data.rules.market.dailyAllowance.toLocaleString()}원, 남으면 다음 날로) · 냉장고 ${state.pantry.length}칸`);
   state.marketOffers!.forEach((o, i) => {
     const items = `[${o.themeName}] ` + o.ingredients.map((id) => data.ingredient.get(id)!.name).join(', ');
     const extra = o.seasoningId ? ` + 양념 ${data.seasoning.get(o.seasoningId)!.name}` : o.cookwareId ? ` + 도구 ${data.cookware.get(o.cookwareId)!.name}` : '';
-    console.log(`  ${i + 1}. ${items}${extra}`);
+    console.log(`  ${i + 1}. ${items}${extra} — ${o.price.toLocaleString()}원${o.price > state.money ? ' (돈 모자람)' : ''}`);
   });
 }
 
@@ -159,7 +160,11 @@ async function interactive(state: GameState, data: GameData, provider: Commentar
         showMarket(state, data);
         const n = Number((await rl.question('바구니 번호(건너뛰기 0): ')).trim());
         if (!Number.isInteger(n) || n < 0 || n > state.marketOffers!.length) continue;
-        chooseOffer(state, n === 0 ? null : n - 1, data);
+        try {
+          chooseOffer(state, n === 0 ? null : n - 1, data);
+        } catch (e) {
+          console.log(`  ✗ ${(e as Error).message}`);
+        }
         continue;
       }
       showState(state, data);
@@ -214,8 +219,8 @@ async function autoplay(state: GameState, data: GameData, provider: CommentaryPr
     if (phaseOf(state) === 'market') {
       showMarket(state, data);
       const pick = suggestOffer(state, data);
-      console.log(`  → ${pick + 1}번 선택`);
-      chooseOffer(state, pick, data);
+      console.log(pick < 0 ? '  → 건너뜀(살 수 있는 바구니 없음)' : `  → ${pick + 1}번 선택`);
+      chooseOffer(state, pick < 0 ? null : pick, data);
       continue;
     }
     showState(state, data);

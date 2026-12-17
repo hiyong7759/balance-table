@@ -75,7 +75,7 @@ export function bestDish(state: GameState, data: GameData): Candidate | null {
   return enumerateDishes(state, data)[0] ?? null;
 }
 
-// 추천 장바구니: 냉장고에 적은 분류(곡물·단백질·채소·과일)를 채워 주는 바구니일수록 높게 친다.
+// 추천 장바구니(살 수 있는 것 중, 없으면 -1 = 건너뛰기): 냉장고에 적은 분류(곡물·단백질·채소·과일)를 채워 주는 바구니일수록 높게 친다.
 // 양념·도구가 거의 떨어졌거나 없는 것이 붙어 있으면 더 높게 친다. 화면의 '추천' 표시와 자동 플레이가 쓴다.
 export function suggestOffer(state: GameState, data: GameData): number {
   const offers = state.marketOffers ?? [];
@@ -84,9 +84,10 @@ export function suggestOffer(state: GameState, data: GameData): number {
     const c = data.ingredient.get(p.cardId)!.category;
     catCount.set(c, (catCount.get(c) ?? 0) + 1);
   }
-  let best = 0;
+  let best = -1;
   let bestScore = -Infinity;
   offers.forEach((o, i) => {
+    if (o.price > state.money) return;
     const counts = new Map(catCount);
     let score = 0;
     for (const id of o.ingredients) {

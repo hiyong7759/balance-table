@@ -1,5 +1,5 @@
 {
-  "about": "게임에 나오는 모든 카드 목록. 본재료는 먹으면 사라지고 유통기한이 있다. 양념은 용량(capacity: 요리에 넣을 수 있는 횟수)이 있어 다 쓰면 없어진다. 가열기구는 내구도(durability: 쓸 수 있는 횟수, 0이 되면 망가짐)와 용량(capacity: 한 번에 넣을 수 있는 본재료 수)이 있다(사용자 결정). 영양 수치는 한 장(1인분)당 0~5 점수로, 실제 영양성분표 값이 아니라 게임용 상대값이다. 용량·내구도 숫자도 밸런스 시작값이다(근거 없음).",
+  "about": "게임에 나오는 모든 카드 목록. 본재료는 먹으면 사라지고 유통기한이 있다. 양념은 용량(capacity: 요리에 넣을 수 있는 횟수)이 있어 다 쓰면 없어진다. 가열기구는 내구도(durability: 쓸 수 있는 횟수, 0이 되면 망가짐)와 용량(capacity: 한 번에 넣을 수 있는 본재료 수)이 있다(사용자 결정). 가격(price, 원)은 장바구니 값을 매기는 1장(1인분·1병·1개) 값이다. 영양 수치는 한 장(1인분)당 0~5 점수로, 실제 영양성분표 값이 아니라 게임용 상대값이다. 가격·용량·내구도 숫자도 밸런스 시작값이다(근거 없음).",
   "ingredients": [
     {
       "id": "rice",
@@ -17,7 +17,8 @@
         "fat": 0,
         "fiber": 0.5,
         "vitamin": 0
-      }
+      },
+      "price": 500
     },
     {
       "id": "noodle",
@@ -36,7 +37,8 @@
         "fat": 0,
         "fiber": 0.5,
         "vitamin": 0
-      }
+      },
+      "price": 600
     },
     {
       "id": "bread",
@@ -55,7 +57,8 @@
         "fat": 0.5,
         "fiber": 0.5,
         "vitamin": 0
-      }
+      },
+      "price": 700
     },
     {
       "id": "potato",
@@ -74,7 +77,8 @@
         "fat": 0,
         "fiber": 1.5,
         "vitamin": 1.5
-      }
+      },
+      "price": 600
     },
     {
       "id": "chicken",
@@ -93,7 +97,8 @@
         "fat": 1,
         "fiber": 0,
         "vitamin": 0.5
-      }
+      },
+      "price": 2500
     },
     {
       "id": "pork",
@@ -111,7 +116,8 @@
         "fat": 2.5,
         "fiber": 0,
         "vitamin": 0.5
-      }
+      },
+      "price": 2500
     },
     {
       "id": "egg",
@@ -129,7 +135,8 @@
         "fat": 1.5,
         "fiber": 0,
         "vitamin": 1
-      }
+      },
+      "price": 400
     },
     {
       "id": "tofu",
@@ -147,7 +154,8 @@
         "fat": 1,
         "fiber": 0.5,
         "vitamin": 0.5
-      }
+      },
+      "price": 1000
     },
     {
       "id": "salmon",
@@ -166,7 +174,8 @@
         "fat": 2,
         "fiber": 0,
         "vitamin": 1.5
-      }
+      },
+      "price": 3500
     },
     {
       "id": "shrimp",
@@ -184,7 +193,8 @@
         "fat": 0.5,
         "fiber": 0,
         "vitamin": 0.5
-      }
+      },
+      "price": 3000
     },
     {
       "id": "cabbage",
@@ -202,7 +212,8 @@
         "fat": 0,
         "fiber": 2,
         "vitamin": 2
-      }
+      },
+      "price": 800
     },
     {
       "id": "spinach",
@@ -220,7 +231,8 @@
         "fat": 0,
         "fiber": 2,
         "vitamin": 3
-      }
+      },
+      "price": 1000
     },
     {
       "id": "onion",
@@ -238,7 +250,8 @@
         "fat": 0,
         "fiber": 1,
         "vitamin": 1
-      }
+      },
+      "price": 400
     },
     {
       "id": "tomato",
@@ -256,7 +269,8 @@
         "fat": 0,
         "fiber": 1,
         "vitamin": 2.5
-      }
+      },
+      "price": 900
     },
     {
       "id": "carrot",
@@ -274,7 +288,8 @@
         "fat": 0,
         "fiber": 1.5,
         "vitamin": 2.5
-      }
+      },
+      "price": 500
     },
     {
       "id": "mushroom",
@@ -293,7 +308,8 @@
         "fat": 0,
         "fiber": 1.5,
         "vitamin": 1.5
-      }
+      },
+      "price": 1200
     },
     {
       "id": "kimchi",
@@ -312,7 +328,8 @@
         "fat": 0,
         "fiber": 2,
         "vitamin": 1.5
-      }
+      },
+      "price": 700
     },
     {
       "id": "apple",
@@ -330,7 +347,8 @@
         "fat": 0,
         "fiber": 1.5,
         "vitamin": 1.5
-      }
+      },
+      "price": 1200
     },
     {
       "id": "banana",
@@ -348,7 +366,8 @@
         "fat": 0,
         "fiber": 1,
         "vitamin": 1
-      }
+      },
+      "price": 600
     }
   ],
   "seasonings": [
@@ -358,7 +377,8 @@
       "flavors": [
         "salty"
       ],
-      "capacity": 12
+      "capacity": 12,
+      "price": 1500
     },
     {
       "id": "soy",
@@ -367,7 +387,8 @@
         "salty",
         "umami"
       ],
-      "capacity": 8
+      "capacity": 8,
+      "price": 3000
     },
     {
       "id": "doenjang",
@@ -377,7 +398,8 @@
         "umami",
         "fermented"
       ],
-      "capacity": 5
+      "capacity": 5,
+      "price": 4000
     },
     {
       "id": "gochujang",
@@ -387,7 +409,8 @@
         "sweet",
         "fermented"
       ],
-      "capacity": 5
+      "capacity": 5,
+      "price": 4000
     },
     {
       "id": "sesame_oil",
@@ -396,7 +419,8 @@
         "fat",
         "nutty"
       ],
-      "capacity": 6
+      "capacity": 6,
+      "price": 5000
     },
     {
       "id": "olive_oil",
@@ -404,7 +428,8 @@
       "flavors": [
         "fat"
       ],
-      "capacity": 8
+      "capacity": 8,
+      "price": 6000
     },
     {
       "id": "garlic",
@@ -412,7 +437,8 @@
       "flavors": [
         "aromatic"
       ],
-      "capacity": 5
+      "capacity": 5,
+      "price": 2500
     },
     {
       "id": "vinegar",
@@ -420,7 +446,8 @@
       "flavors": [
         "sour"
       ],
-      "capacity": 6
+      "capacity": 6,
+      "price": 2000
     },
     {
       "id": "sugar",
@@ -428,7 +455,8 @@
       "flavors": [
         "sweet"
       ],
-      "capacity": 10
+      "capacity": 10,
+      "price": 1500
     },
     {
       "id": "pepper",
@@ -437,7 +465,8 @@
         "spicy",
         "aromatic"
       ],
-      "capacity": 10
+      "capacity": 10,
+      "price": 2500
     },
     {
       "id": "butter",
@@ -446,7 +475,8 @@
         "fat",
         "rich"
       ],
-      "capacity": 4
+      "capacity": 4,
+      "price": 4500
     }
   ],
   "cookware": [
@@ -456,7 +486,8 @@
       "method": "stirfry",
       "heat": true,
       "durability": 10,
-      "capacity": 4
+      "capacity": 4,
+      "price": 8000
     },
     {
       "id": "pot",
@@ -464,7 +495,8 @@
       "method": "boil",
       "heat": true,
       "durability": 12,
-      "capacity": 6
+      "capacity": 6,
+      "price": 8000
     },
     {
       "id": "oven",
@@ -472,7 +504,8 @@
       "method": "bake",
       "heat": true,
       "durability": 7,
-      "capacity": 3
+      "capacity": 3,
+      "price": 15000
     },
     {
       "id": "steamer",
@@ -480,7 +513,8 @@
       "method": "steam",
       "heat": true,
       "durability": 8,
-      "capacity": 4
+      "capacity": 4,
+      "price": 10000
     },
     {
       "id": "board",
@@ -488,7 +522,8 @@
       "method": "raw",
       "heat": false,
       "durability": 15,
-      "capacity": 5
+      "capacity": 5,
+      "price": 5000
     }
   ]
 }

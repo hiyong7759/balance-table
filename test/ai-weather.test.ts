@@ -14,7 +14,7 @@ const data = loadGameData();
 
 function sampleInput() {
   const state = createGame(data, 1, presetForecast('mild', { days: 7, startDate: '2026-12-17' }));
-  chooseOffer(state, 0, data);
+  chooseOffer(state, null, data);
   const best = bestDish(state, data)!;
   const out = cook(state, best.selection, data);
   assert.ok(out.ok);

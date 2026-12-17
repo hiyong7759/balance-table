@@ -18,6 +18,7 @@ export interface IngredientCard {
   shelfLifeDays: number;
   perishability: number;
   nutrition: Nutrition;
+  price: number;
 }
 
 // 양념 카드: 맛 태그로 시너지를 만든다. 용량(넣을 수 있는 횟수)을 다 쓰면 없어진다.
@@ -26,6 +27,7 @@ export interface SeasoningCard {
   name: string;
   flavors: string[];
   capacity: number;
+  price: number;
 }
 
 // 가열기구 카드: 조리법을 정해 요리 성립 여부와 날씨 시너지를 가른다.
@@ -37,6 +39,7 @@ export interface CookwareCard {
   heat: boolean;
   durability: number;
   capacity: number;
+  price: number;
 }
 
 // 가진 양념 하나와 남은 용량.
@@ -125,6 +128,7 @@ export interface MarketOffer {
   themeId: string;
   themeName: string;
   themeAbout: string;
+  price: number;
   ingredients: string[];
   seasoningId?: string;
   cookwareId?: string;
@@ -145,6 +149,7 @@ export interface GameState {
   score: number;
   wasteLog: { day: number; cardIds: string[]; penalty: number }[];
   marketOffers: MarketOffer[] | null;
+  money: number;
   nextUid: number;
   finished: boolean;
   condition: number;
