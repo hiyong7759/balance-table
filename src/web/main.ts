@@ -1,10 +1,10 @@
 // 웹 브라우저에서 플레이하는 화면. 터미널 프로토타입과 같은 룰 엔진(src/engine.ts 등)을 그대로 불러,
-// 아침마다 예산 안에서 특색 있는 장바구니 3개 중 하나를 사서 냉장고에 넣거나 건너뛰어 돈을 아끼고, 끼니마다 냉장고에서 정해진 개수까지 골라 꺼내 요리한다.
+// 아침마다 특색 있는 장바구니 3개 중 하나를 공짜로 골라 냉장고에 넣거나 건너뛰고 돈을 받으며, 번 돈으로 가게에서 양념·도구를 사고, 끼니마다 냉장고에서 정해진 개수까지 골라 꺼내 요리한다.
 // 카드를 눌러 고르면 확정 전에 예상 점수가 바로 바뀌고, 장보기·일일 결산·결과를 창으로 보여 준다.
 // 화면은 상태(게임 + 고른 카드)로부터 매번 다시 그린다. 진행 중인 판은 브라우저에 저장해 새로고침해도 이어진다.
 
 import { loadGameData } from '../rules.ts';
-import { chooseOffer, cook, createGame, currentWeather, endTurn, phaseOf, previewDish, statusView, type TurnSummary } from '../engine.ts';
+import { buyFromShop, chooseOffer, cook, createGame, currentWeather, endTurn, phaseOf, previewDish, statusView, type TurnSummary } from '../engine.ts';
 import { bestDish, suggestOffer } from '../solver.ts';
 import { loadForecast, OpenMeteoProvider, PresetWeatherProvider, type WeatherProvider } from '../weather.ts';
 import { dDayLabel, freshnessState, FRESHNESS_LABEL } from '../freshness.ts';
@@ -13,7 +13,7 @@ import { NUTRIENT_KEYS } from '../types.ts';
 
 const data = loadGameData();
 const R = data.rules;
-const STORE = 'balance-table:v3'; // 장바구니 테마·냉장고 꺼내기 구조로 바뀌어 예전 저장(v1·v2)은 읽지 않는다
+const STORE = 'balance-table:v4'; // 장바구니 테마·냉장고 꺼내기 구조로 바뀌어 예전 저장(v1~v3)은 읽지 않는다
 const NUT_LABEL: Record<string, string> = { carb: '탄수화물', protein: '단백질', fat: '지방', fiber: '식이섬유', vitamin: '비타민' };
 const METHOD_LABEL: Record<string, string> = { stirfry: '볶기', boil: '끓이기', bake: '굽기', steam: '찌기', raw: '비가열' };
 const WEATHER_CHOICES: [string, string][] = [
@@ -242,22 +242,20 @@ function describeDay(w: DayWeather): string {
   return `${w.tempMinC}~${w.tempMaxC}°C, 습도 ${w.humidityPct}%${w.precipitationMm > 0 ? `, 비 ${w.precipitationMm}mm` : ''}`;
 }
 
-function offerHtml(g: GameState, o: MarketOffer, i: number, recommended: boolean): string {
+function offerHtml(o: MarketOffer, i: number, recommended: boolean): string {
   const extra = o.seasoningId
     ? `<span class="tag gold">양념 ${esc(data.seasoning.get(o.seasoningId)!.name)} +${data.seasoning.get(o.seasoningId)!.capacity}회</span>`
     : o.cookwareId
       ? `<span class="tag gold">도구 ${esc(data.cookware.get(o.cookwareId)!.name)} (내구 ${data.cookware.get(o.cookwareId)!.durability})</span>`
       : '';
-  const short = o.price - g.money;
-  const money = short > 0 ? `<span class="tag warn">${short.toLocaleString()}원 부족</span>` : `<small class="left">산 뒤 ${(g.money - o.price).toLocaleString()}원 남음</small>`;
-  return `<button class="offer" data-act="offer" data-id="${i}" ${short > 0 ? 'disabled' : ''}>
-    <span class="row"><b>${esc(o.themeName)}</b>${recommended ? '<span class="tag gold">추천</span>' : ''}<b class="price">${o.price.toLocaleString()}원</b>${money}<small class="about">${esc(o.themeAbout)}</small></span>
+  return `<button class="offer" data-act="offer" data-id="${i}">
+    <span class="row"><b>${esc(o.themeName)}</b>${recommended ? '<span class="tag gold">추천</span>' : ''}<small class="about">${esc(o.themeAbout)}</small></span>
     <span class="row">${o.ingredients.map(miniIng).join('')}</span>${extra ? `<span class="row">${extra}</span>` : ''}</button>`;
 }
 
-// 장보기 판단에 필요한 현황: 예산, 냉장고 분류별 개수, 곧 상할 재료, 떨어져 가는 양념·도구.
+// 장보기 판단에 필요한 현황(냉장고 분류별 개수, 곧 상할 재료)과 가게(번 돈으로 양념·도구 사기).
 function statusPanel(g: GameState): string {
-  const m = R.market;
+  const e = R.economy;
   const cats: [string, string][] = [['grain', '곡물'], ['protein', '단백질'], ['vegetable', '채소'], ['fruit', '과일']];
   const max = Math.max(6, ...cats.map(([c]) => g.pantry.filter((p) => data.ingredient.get(p.cardId)!.category === c).length));
   const rows = cats
@@ -271,17 +269,29 @@ function statusPanel(g: GameState): string {
     .sort((a, b) => a.dDay - b.dDay)
     .map((p) => `<span class="tag ${freshnessState(p.dDay, R.freshness) === 'golden' ? 'gold' : 'warn'}">${esc(data.ingredient.get(p.cardId)!.name)} ${dDayLabel(p.dDay)}</span>`)
     .join('');
-  const ses = g.seasonings.map((o) => `<span class="tag ${o.usesLeft <= 2 ? 'warn' : ''}">${esc(data.seasoning.get(o.id)!.name)} ${o.usesLeft}회</span>`).join('');
-  const cw = g.cookware.map((o) => `<span class="tag ${o.durabilityLeft <= 2 ? 'warn' : ''}">${esc(data.cookware.get(o.id)!.name)} 내구 ${o.durabilityLeft}</span>`).join('');
-  const days = R.session.days - g.dayIndex - 1;
+  const shopRow = (kind: 'seasoning' | 'cookware', id: string, name: string, have: string, low: boolean, price: number) =>
+    `<div class="shop"><span>${esc(name)} <small class="${low ? 'neg' : ''}">${have}</small></span><button class="buy" data-act="buy" data-id="${kind}:${esc(id)}" ${price > g.money ? 'disabled' : ''}>${price.toLocaleString()}원</button></div>`;
+  const ses = data.catalog.seasonings
+    .map((c) => {
+      const o = g.seasonings.find((x) => x.id === c.id);
+      return shopRow('seasoning', c.id, c.name, o ? `${o.usesLeft}회 남음` : '없음', !o || o.usesLeft <= 2, c.price);
+    })
+    .join('');
+  const cw = data.catalog.cookware
+    .map((c) => {
+      const o = g.cookware.find((x) => x.id === c.id);
+      return shopRow('cookware', c.id, c.name, o ? `내구 ${o.durabilityLeft}` : '없음', !!o && o.durabilityLeft <= 2, c.price);
+    })
+    .join('');
+  const grades = Object.entries(e.gradeRewards).filter(([, v]) => v > 0).map(([k, v]) => `${k} +${v.toLocaleString()}`).join(', ');
   return `<aside class="status">
-    <h3>예산</h3>
+    <h3>가진 돈</h3>
     <p class="money"><b class="num">${g.money.toLocaleString()}</b>원</p>
-    <p class="hint">매일 아침 +${m.dailyAllowance.toLocaleString()}원 · 남으면 다음 날로${days > 0 ? ` · 건너뛰면 내일 ${(g.money + m.dailyAllowance).toLocaleString()}원` : ' · 마지막 장보기'}</p>
+    <p class="hint">버는 법: 장바구니 건너뛰기 +${e.skipBasketReward.toLocaleString()} · 골든타임 재료 1개당 +${e.goldenIngredientReward} · 버린 재료 없는 하루 +${e.noWasteDayReward.toLocaleString()} · 결산 ${grades}</p>
     <h3>냉장고 ${g.pantry.length}칸</h3><div class="cov">${rows}</div>
     ${soon ? `<p class="hint">곧 상함</p><div class="chips tight">${soon}</div>` : ''}
-    <h3>양념</h3><div class="chips tight">${ses || '<span class="tag warn">없음</span>'}</div>
-    <h3>가열기구</h3><div class="chips tight">${cw || '<span class="tag warn">없음</span>'}</div>
+    <h3>가게 · 양념</h3><div class="shopl">${ses}</div>
+    <h3>가게 · 가열기구</h3><p class="hint">가진 도구를 사면 새것이 된다</p><div class="shopl">${cw}</div>
   </aside>`;
 }
 
@@ -290,9 +300,9 @@ function marketDialog(g: GameState): string {
   const rec = suggestOffer(g, data);
   return `<div class="ov"><div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="mt">
     <h2 id="mt">Day ${g.dayIndex + 1} 아침 장보기</h2>
-    <p class="lead">특색이 다른 장바구니 중 하나만 사서 냉장고에 넣거나, 건너뛰고 돈을 아낀다. 오늘 날씨 ${esc(describeDay(w))}. 이미 가진 양념은 횟수가 늘고, 가진 도구는 새것이 된다.</p>
-    <div class="mk"><div><div class="offers">${g.marketOffers!.map((o, i) => offerHtml(g, o, i, i === rec)).join('')}</div>
-    <div class="btns" style="margin-top:12px"><button class="btn" data-act="offer" data-id="-1">건너뛰기 (돈 아끼기)</button></div></div>
+    <p class="lead">특색이 다른 장바구니 중 하나를 공짜로 골라 냉장고에 넣는다. 재료 대신 돈이 필요하면 건너뛴다. 번 돈은 오른쪽 가게에서 양념·도구에 쓴다(바구니 고르기 전에). 오늘 날씨 ${esc(describeDay(w))}.</p>
+    <div class="mk"><div><div class="offers">${g.marketOffers!.map((o, i) => offerHtml(o, i, i === rec)).join('')}</div>
+    <div class="btns" style="margin-top:12px"><button class="btn" data-act="offer" data-id="-1">건너뛰고 +${R.economy.skipBasketReward.toLocaleString()}원 받기</button></div></div>
     ${statusPanel(g)}</div></div></div>`;
 }
 
@@ -330,7 +340,8 @@ function setupScreen(): string {
     <main class="band"><div>
       <h2>한 판 규칙</h2>
       <ul class="rules">
-        <li>매일 아침 생활비 ${R.market.dailyAllowance.toLocaleString()}원이 들어온다(남으면 다음 날로). 특색이 다른 장바구니 3개 중 하나를 사서 냉장고에 넣거나, 건너뛰고 돈을 아낀다.</li>
+        <li>매일 아침 특색이 다른 장바구니 3개 중 하나를 공짜로 골라 냉장고에 넣는다. 건너뛰면 재료 대신 돈 ${R.economy.skipBasketReward.toLocaleString()}원을 받는다.</li>
+        <li>돈은 골든타임 재료를 쓰거나, 재료를 안 버린 하루, 좋은 결산 등급으로도 번다. 번 돈은 아침 가게에서 양념·도구를 사는 데 쓴다.</li>
         <li>끼니마다 냉장고에서 재료를 ${R.session.takeOutLimit}개까지 골라 꺼내고, 양념과 가열기구 하나로 요리 1개를 완성한다.</li>
         <li>점수 = 영양 기본 점수 × 날씨 × 신선도 × 맛 시너지 × 식단 흐름.</li>
         <li>유통기한은 끼니마다 날씨만큼 줄어든다. D-1 골든타임 재료는 장당 ×${R.freshness.goldenMultiplier}, D-0은 감점, 기한이 지나면 버려지고 벌점.</li>
@@ -376,8 +387,9 @@ function mealName(day: number, meal: number): string {
   return `Day ${day + 1} ${R.session.mealNames[meal]}`;
 }
 
-function afterTurn(s: TurnSummary): void {
+function afterTurn(s: TurnSummary, earnedFrom: number): void {
   const g = ui.game!;
+  for (const e of g.earnings.slice(earnedFrom)) pushLog('money', `+${e.amount.toLocaleString()}원 · ${e.reason}`);
   if (s.skipped) pushLog('bad', `${mealName(s.day, s.meal)} 끼니를 걸렀다 (${s.turnScore}점)`);
   if (s.spoiled.length) pushLog('bad', `폐기: ${s.spoiled.map((id) => data.ingredient.get(id)!.name).join(', ')} (${s.wastePenalty}점)`);
   if (s.settlement) {
@@ -414,8 +426,16 @@ function act(kind: string, id: string): void {
   }
   if (kind === 'offer') {
     const i = Number(id);
+    const name = i < 0 ? '' : g.marketOffers![i].themeName;
     chooseOffer(g, i < 0 ? null : i, data);
-    pushLog('', i < 0 ? `Day ${g.dayIndex + 1} 장보기 건너뜀` : `Day ${g.dayIndex + 1} 장바구니 ${i + 1} 구입`);
+    pushLog('', i < 0 ? `Day ${g.dayIndex + 1} 장바구니 건너뛰고 +${R.economy.skipBasketReward.toLocaleString()}원` : `Day ${g.dayIndex + 1} ${name} 받음`);
+    return;
+  }
+  if (kind === 'buy') {
+    const [k, cid] = id.split(':') as ['seasoning' | 'cookware', string];
+    buyFromShop(g, k, cid, data);
+    const c = k === 'seasoning' ? data.seasoning.get(cid)! : data.cookware.get(cid)!;
+    pushLog('', `가게: ${c.name} ${c.price.toLocaleString()}원 · 남은 돈 ${g.money.toLocaleString()}원`);
     return;
   }
   if (kind !== 'skip') ui.confirmSkip = false;
@@ -431,12 +451,14 @@ function act(kind: string, id: string): void {
     const best = bestDish(g, data);
     if (best) ui.sel = { ing: best.selection.ingredientUids, ses: best.selection.seasoningIds, cw: best.selection.cookwareId };
     else pushLog('bad', '냉장고 재료로는 만들 수 있는 요리가 없다. 끼니를 거른다.');
-  } else if (kind === 'skip') {
+  }
+  const earned0 = g.earnings.length;
+  if (kind === 'skip') {
     if (!ui.confirmSkip) {
       ui.confirmSkip = true;
       return;
     }
-    afterTurn(endTurn(g, data));
+    afterTurn(endTurn(g, data), earned0);
   } else if (kind === 'cook') {
     const day = g.dayIndex;
     const meal = g.mealIndex;
@@ -447,7 +469,7 @@ function act(kind: string, id: string): void {
     }
     const d = out.dish;
     pushLog('', `${mealName(day, meal)} ${d.dishName} ${d.score}점 (영양 ${d.nutrition.base} × ${d.totalMultiplier})${out.usedUp.length ? ` · ${out.usedUp.join(', ')}` : ''}`);
-    afterTurn(endTurn(g, data));
+    afterTurn(endTurn(g, data), earned0);
   }
 }
 

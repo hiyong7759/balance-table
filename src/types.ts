@@ -18,7 +18,6 @@ export interface IngredientCard {
   shelfLifeDays: number;
   perishability: number;
   nutrition: Nutrition;
-  price: number;
 }
 
 // 양념 카드: 맛 태그로 시너지를 만든다. 용량(넣을 수 있는 횟수)을 다 쓰면 없어진다.
@@ -128,7 +127,6 @@ export interface MarketOffer {
   themeId: string;
   themeName: string;
   themeAbout: string;
-  price: number;
   ingredients: string[];
   seasoningId?: string;
   cookwareId?: string;
@@ -150,6 +148,7 @@ export interface GameState {
   wasteLog: { day: number; cardIds: string[]; penalty: number }[];
   marketOffers: MarketOffer[] | null;
   money: number;
+  earnings: Earning[];
   nextUid: number;
   finished: boolean;
   condition: number;
@@ -189,6 +188,13 @@ export interface GameOutcome {
   reasons: string[];
   finalScore: number;
   finalCondition: number;
+}
+
+// 돈을 번 기록. 화면이 '왜 돈이 들어왔는지'를 보여 주는 데 쓴다.
+export interface Earning {
+  day: number;
+  reason: string;
+  amount: number;
 }
 
 // 끝난 한 끼의 기록. '최근 식단 흐름' 계산과 결과 화면에 쓴다.

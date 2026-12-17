@@ -58,9 +58,14 @@ export interface Rules {
     offersPerDay: number;
     ingredientsPerBundle: number;
     extraCardChance: number;
-    dailyAllowance: number;
-    startingMoney: number;
     themes: { id: string; name: string; about: string; pool: string[]; extras: string[] }[];
+  };
+  economy: {
+    startingMoney: number;
+    skipBasketReward: number;
+    goldenIngredientReward: number;
+    noWasteDayReward: number;
+    gradeRewards: Record<string, number>;
   };
   limits: { minIngredients: number; seasoningUsePerDish: number; cookwareUsePerDish: number };
   validity: {

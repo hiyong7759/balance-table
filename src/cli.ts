@@ -9,8 +9,8 @@
 import { createInterface } from 'node:readline';
 import { stdin, stdout } from 'node:process';
 import { loadGameData, type GameData } from './rules.ts';
-import { chooseOffer, cook, createGame, currentWeather, endTurn, phaseOf, previewDish, statusView, type DishPreview, type TurnSummary } from './engine.ts';
-import { bestDish, suggestOffer } from './solver.ts';
+import { buyFromShop, chooseOffer, cook, createGame, currentWeather, endTurn, phaseOf, previewDish, statusView, type DishPreview, type TurnSummary } from './engine.ts';
+import { bestDish, suggestOffer, suggestShopping } from './solver.ts';
 import { loadForecast, OpenMeteoProvider, PresetWeatherProvider, describeWeather, todayKst, type WeatherProvider } from './weather.ts';
 import { dailyDecay, dDayLabel } from './freshness.ts';
 import { buildCommentaryInput, generateCommentary, type CommentaryProvider } from './ai/commentary.ts';
@@ -112,12 +112,19 @@ function showTurnEnd(state: GameState, s: TurnSummary, data: GameData): void {
 
 function showMarket(state: GameState, data: GameData): void {
   console.log(`\n══ ${statusView(state, data).progress.replace(/ - .*/, '')} 아침 장보기 | ${describeWeather(currentWeather(state))}`);
-  console.log(`   가진 돈 ${state.money.toLocaleString()}원 (매일 +${data.rules.market.dailyAllowance.toLocaleString()}원, 남으면 다음 날로) · 냉장고 ${state.pantry.length}칸`);
+  console.log(`   가진 돈 ${state.money.toLocaleString()}원 · 냉장고 ${state.pantry.length}칸 · 장바구니는 하나 공짜, 건너뛰면 +${data.rules.economy.skipBasketReward.toLocaleString()}원`);
   state.marketOffers!.forEach((o, i) => {
     const items = `[${o.themeName}] ` + o.ingredients.map((id) => data.ingredient.get(id)!.name).join(', ');
     const extra = o.seasoningId ? ` + 양념 ${data.seasoning.get(o.seasoningId)!.name}` : o.cookwareId ? ` + 도구 ${data.cookware.get(o.cookwareId)!.name}` : '';
-    console.log(`  ${i + 1}. ${items}${extra} — ${o.price.toLocaleString()}원${o.price > state.money ? ' (돈 모자람)' : ''}`);
+    console.log(`  ${i + 1}. ${items}${extra}`);
   });
+}
+
+function shopItems(data: GameData): { kind: 'seasoning' | 'cookware'; id: string; label: string; price: number }[] {
+  return [
+    ...data.catalog.seasonings.map((c) => ({ kind: 'seasoning' as const, id: c.id, label: `양념 ${c.name} +${c.capacity}회`, price: c.price })),
+    ...data.catalog.cookware.map((c) => ({ kind: 'cookware' as const, id: c.id, label: `도구 ${c.name} 내구 ${c.durability}·재료 ${c.capacity}개`, price: c.price })),
+  ];
 }
 
 function showPantry(state: GameState, data: GameData): void {
@@ -158,7 +165,22 @@ async function interactive(state: GameState, data: GameData, provider: Commentar
     while (phaseOf(state) !== 'finished') {
       if (phaseOf(state) === 'market') {
         showMarket(state, data);
-        const n = Number((await rl.question('바구니 번호(건너뛰기 0): ')).trim());
+        const a = (await rl.question('바구니 번호(0=건너뛰고 돈 받기, b=가게): ')).trim();
+        if (a === 'b') {
+          const items = shopItems(data);
+          items.forEach((it, i) => console.log(`  ${i + 1}. ${it.label} — ${it.price.toLocaleString()}원`));
+          const it = items[Number((await rl.question('살 번호(엔터=나가기): ')).trim()) - 1];
+          if (it) {
+            try {
+              buyFromShop(state, it.kind, it.id, data);
+              console.log(`  산 것: ${it.label} · 남은 돈 ${state.money.toLocaleString()}원`);
+            } catch (e) {
+              console.log(`  ✗ ${(e as Error).message}`);
+            }
+          }
+          continue;
+        }
+        const n = Number(a);
         if (!Number.isInteger(n) || n < 0 || n > state.marketOffers!.length) continue;
         try {
           chooseOffer(state, n === 0 ? null : n - 1, data);
@@ -218,9 +240,13 @@ async function autoplay(state: GameState, data: GameData, provider: CommentaryPr
   while (phaseOf(state) !== 'finished') {
     if (phaseOf(state) === 'market') {
       showMarket(state, data);
+      for (const b of suggestShopping(state, data)) {
+        buyFromShop(state, b.kind, b.id, data);
+        console.log(`  가게: ${b.kind === 'seasoning' ? data.seasoning.get(b.id)!.name : data.cookware.get(b.id)!.name} 구입 · 남은 돈 ${state.money.toLocaleString()}원`);
+      }
       const pick = suggestOffer(state, data);
-      console.log(pick < 0 ? '  → 건너뜀(살 수 있는 바구니 없음)' : `  → ${pick + 1}번 선택`);
-      chooseOffer(state, pick < 0 ? null : pick, data);
+      console.log(`  → ${pick + 1}번 선택`);
+      chooseOffer(state, pick, data);
       continue;
     }
     showState(state, data);

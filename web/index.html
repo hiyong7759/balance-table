@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>밸런스 테이블</title>
-<meta name="claude:search" content="영양 균형과 맛 시너지로 7일 21끼를 버티는 요리 덱 빌딩 카드 게임. 매일 아침 생활비 예산 안에서 특색 있는 장바구니 하나를 사거나 건너뛰어 냉장고를 채우고, 끼니마다 냉장고에서 정해진 개수만큼 재료를 꺼내 양념과 가열기구로 요리를 완성하고, 날씨에 따라 줄어드는 유통기한과 골든타임을 챙겨 목표 점수를 넘긴다. 토마토색 상단 띠와 흰 조리대 위 재료 카드로 된 화면.">
+<meta name="claude:search" content="영양 균형과 맛 시너지로 7일 21끼를 버티는 요리 덱 빌딩 카드 게임. 매일 아침 특색 있는 장바구니 하나를 골라 냉장고를 채우거나 건너뛰어 돈을 받고, 번 돈으로 양념·도구를 사며, 끼니마다 냉장고에서 정해진 개수만큼 재료를 꺼내 양념과 가열기구로 요리를 완성하고, 날씨에 따라 줄어드는 유통기한과 골든타임을 챙겨 목표 점수를 넘긴다. 토마토색 상단 띠와 흰 조리대 위 재료 카드로 된 화면.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -103,6 +103,12 @@ h2{font-size:24px;margin-bottom:10px}
 .status .money{margin:0}.status .money .num{font-size:36px;color:var(--tomato)}
 .status .hint{color:var(--mute);font-size:13px;margin:4px 0}
 .chips.tight{gap:4px}
+.shopl{display:grid;gap:4px}
+.shop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.shop small{color:var(--mute);font-size:13px}.shop small.neg{color:var(--warn)}
+.buy{min-height:44px;min-width:84px;padding:6px 10px;border-radius:10px;background:var(--bg);border:2px solid var(--line);font-weight:700}
+.buy:hover{border-color:var(--tomato)}.buy[disabled]{opacity:.4;cursor:not-allowed}
+.log li.money{background:light-dark(#fff6d6,#3a3216)}
 .offer .about{color:var(--mute);font-size:14px;flex-basis:100%}
 .offer .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .mini{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border-radius:999px;padding:2px 10px 2px 2px;font-size:14px}

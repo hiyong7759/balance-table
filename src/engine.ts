@@ -77,7 +77,8 @@ export function createGame(data: GameData, seed: number, forecast: DayWeather[])
     score: 0,
     wasteLog: [],
     marketOffers: null,
-    money: data.rules.market.startingMoney,
+    money: data.rules.economy.startingMoney,
+    earnings: [],
     nextUid: 1,
     finished: false,
     condition: data.rules.condition.start,
@@ -94,7 +95,6 @@ export function createGame(data: GameData, seed: number, forecast: DayWeather[])
 // 테마에 맞는 양념·도구가 하나 붙을 수 있다(양념·도구 구분은 카드 목록에서 찾는다).
 function startDay(state: GameState, data: GameData): void {
   const m = data.rules.market;
-  state.money += m.dailyAllowance;
   state.marketOffers = withRng(state, (rng) =>
     rng
       .shuffle(m.themes)
@@ -105,41 +105,49 @@ function startDay(state: GameState, data: GameData): void {
           themeName: t.name,
           themeAbout: t.about,
           ingredients: rng.shuffle(t.pool).slice(0, m.ingredientsPerBundle),
-          price: 0,
         };
         if (t.extras.length && rng.next() < m.extraCardChance) {
           const extra = rng.pick(t.extras);
           if (data.cookware.has(extra)) offer.cookwareId = extra;
           else offer.seasoningId = extra;
         }
-        offer.price = offerPrice(offer, data);
         return offer;
       }),
   );
 }
 
-// 바구니 값 = 안에 든 본재료·양념·도구 값의 합.
-export function offerPrice(o: Omit<MarketOffer, 'price'>, data: GameData): number {
-  let p = o.ingredients.reduce((s, id) => s + data.ingredient.get(id)!.price, 0);
-  if (o.seasoningId) p += data.seasoning.get(o.seasoningId)!.price;
-  if (o.cookwareId) p += data.cookware.get(o.cookwareId)!.price;
-  return p;
+// 돈을 번다. 이유와 함께 기록해 화면이 '왜 들어왔는지'를 보여 준다.
+function earn(state: GameState, reason: string, amount: number): void {
+  if (amount <= 0) return;
+  state.money += amount;
+  state.earnings.push({ day: state.dayIndex, reason, amount });
 }
 
-// 장바구니 하나를 사서 냉장고에 넣는다(null이면 건너뛰고 돈을 아낀다). 가진 돈보다 비싸면 살 수 없다. 그다음 첫 끼를 시작한다.
+// 장바구니 하나를 공짜로 골라 냉장고에 넣는다. null이면 건너뛰고 재료 대신 돈을 받는다. 그다음 첫 끼를 시작한다.
 export function chooseOffer(state: GameState, index: number | null, data: GameData): void {
   if (phaseOf(state) !== 'market') throw new Error('지금은 장보기 차례가 아니다');
-  if (index !== null) {
+  if (index === null) {
+    earn(state, '장바구니 건너뜀', data.rules.economy.skipBasketReward);
+  } else {
     const offer = state.marketOffers![index];
     if (!offer) throw new Error(`없는 장바구니 번호: ${index}`);
-    if (offer.price > state.money) throw new Error(`돈이 모자란다 (${offer.price.toLocaleString()}원 > 가진 돈 ${state.money.toLocaleString()}원)`);
-    state.money -= offer.price;
     for (const id of offer.ingredients) state.pantry.push(newItem(state, id, data));
     if (offer.seasoningId) gainSeasoning(state, offer.seasoningId, data);
     if (offer.cookwareId) gainCookware(state, offer.cookwareId, data);
   }
   state.marketOffers = null;
   startTurn(state);
+}
+
+// 가게: 아침 장보기 때 번 돈으로 양념(횟수 보충)·가열기구(새것·새 도구)를 산다. 여러 번 살 수 있다.
+export function buyFromShop(state: GameState, kind: 'seasoning' | 'cookware', id: string, data: GameData): void {
+  if (phaseOf(state) !== 'market') throw new Error('가게는 아침 장보기 때만 열린다');
+  const card = kind === 'seasoning' ? data.seasoning.get(id) : data.cookware.get(id);
+  if (!card) throw new Error(`가게에 없는 물건: ${id}`);
+  if (card.price > state.money) throw new Error(`돈이 모자란다 (${card.price.toLocaleString()}원 > 가진 돈 ${state.money.toLocaleString()}원)`);
+  state.money -= card.price;
+  if (kind === 'seasoning') gainSeasoning(state, id, data);
+  else gainCookware(state, id, data);
 }
 
 function startTurn(state: GameState): void {
@@ -189,6 +197,8 @@ export function cook(state: GameState, sel: DishSelection, data: GameData): Cook
   const used = new Set(sel.ingredientUids);
   state.pantry = state.pantry.filter((p) => !used.has(p.uid));
   state.dishesThisTurn.push(dish);
+  const golden = dish.multipliers.filter((m) => m.id.startsWith('fresh:') && m.id.endsWith(':golden')).length;
+  earn(state, `골든타임 재료 ${golden}개 사용`, golden * data.rules.economy.goldenIngredientReward);
   // 양념 용량·도구 내구도를 깎고, 다 쓴 것은 치운다.
   const lim = data.rules.limits;
   const usedUp: string[] = [];
@@ -296,6 +306,9 @@ export function endTurn(state: GameState, data: GameData): TurnSummary {
   const settled = settleDay(state, state.dayIndex, data);
   changeCondition(state, settled.conditionChange, data);
   state.score += settled.bonusScore;
+  const eco = data.rules.economy;
+  earn(state, `결산: ${settled.grade}`, eco.gradeRewards[settled.grade] ?? 0);
+  if (!state.wasteLog.some((w) => w.day === state.dayIndex)) earn(state, '버린 재료 없는 하루', eco.noWasteDayReward);
   const nextWeather = state.forecast[state.dayIndex + 1] ?? null;
   const settlement: DailySettlement = { ...settled, conditionAfter: state.condition, nextWeather };
   state.settlements.push(settlement);
