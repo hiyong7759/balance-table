@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>밸런스 테이블</title>
+<meta name="claude:search" content="영양 균형과 맛 시너지로 7일 21끼를 버티는 요리 덱 빌딩 카드 게임. 매 끼 받은 본재료 카드에 양념과 가열기구를 골라 요리를 완성하고, 날씨에 따라 줄어드는 유통기한과 골든타임을 챙겨 목표 점수를 넘긴다. 토마토색 상단 띠와 흰 조리대 위 재료 카드로 된 화면.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#161311);--tile:light-dark(#f2efea,#221e1b);--line:light-dark(#e2ddd5,#36302b);
+  --ink:light-dark(#1f1a17,#f2ede8);--mute:light-dark(#6d655e,#a99f96);
+  --tomato:#d9412b;--tomato-ink:#fff;--gold:#f2b705;--gold-ink:#2a1f00;--warn:light-dark(#c0321e,#ff7a63);--ok:light-dark(#2f7d4f,#6fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.band{padding:clamp(16px,3vw,28px) max(4vw,16px)}
+header{background:var(--tomato);color:var(--tomato-ink)}
+.top{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between;max-width:1240px;margin:auto}
+.top h1{font-size:clamp(32px,5vw,48px)}
+.top .prog{font-size:clamp(20px,3vw,28px);font-family:Jua,sans-serif;opacity:.95}
+.meters{display:flex;flex-wrap:wrap;gap:12px 24px;flex:1 1 420px;justify-content:flex-end}
+.meter{flex:1 1 180px;max-width:300px}
+.meter b{font-family:Jua,sans-serif;font-weight:400;font-size:22px}
+.meter small{opacity:.85;font-size:13px}
+.bar{height:12px;border-radius:6px;background:rgb(255 255 255/.28);overflow:hidden;margin-top:4px;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:#fff;border-radius:6px}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--gold-ink);opacity:.6}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;max-width:1240px;margin:16px auto 0}
+.day{background:rgb(0 0 0/.14);border-radius:12px;padding:6px 4px;text-align:center;font-size:13px;line-height:1.3}
+.day svg{width:28px;height:28px;display:block;margin:2px auto}
+.day.now{background:#fff;color:var(--ink);color:#1f1a17}
+.day.past{opacity:.5}
+main{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:24px;margin-bottom:10px}
+.sec{margin-bottom:22px}
+.sec p.hint{color:var(--mute);font-size:14px;margin:-4px 0 10px}
+.hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
+.card{position:relative;text-align:left;background:var(--tile);border-radius:14px;padding:10px;border:2px solid transparent;min-height:168px;display:flex;flex-direction:column;gap:4px;transition:transform .12s}
+.card:hover{transform:translateY(-2px)}
+.card.on{border-color:var(--tomato);background:light-dark(#fff1ee,#3a211c)}
+.card.golden{box-shadow:0 0 0 3px var(--gold) inset}
+.card svg{width:64px;height:64px;align-self:center}
+.card .nm{font-weight:700}
+.tag{display:inline-block;font-size:13px;line-height:1.2;padding:3px 7px;border-radius:999px;background:var(--bg);color:var(--mute);font-weight:500}
+.tag.gold{background:var(--gold);color:var(--gold-ink)}
+.tag.warn{background:var(--warn);color:#fff}
+.nut{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;align-items:end;height:18px;margin-top:auto}
+.nut i{background:var(--mute);opacity:.55;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 14px;border-radius:12px;background:var(--tile);border:2px solid transparent;display:flex;gap:8px;align-items:center}
+.chip.on{border-color:var(--tomato);background:light-dark(#fff1ee,#3a211c)}
+.chip small{color:var(--mute);font-size:13px}
+.chip.low small{color:var(--warn);font-weight:700}
+.chip[disabled]{opacity:.4;cursor:not-allowed}
+.counter{background:var(--tile);border-radius:18px;padding:18px;position:sticky;top:12px}
+@media(max-width:860px){.counter{position:static}}
+.score{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.score .num{font-size:clamp(44px,7vw,64px);color:var(--tomato)}
+.dish{font-family:Jua,sans-serif;font-size:22px}
+.factors{display:grid;gap:6px;margin:14px 0}
+.factor{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4em;gap:8px;align-items:center;font-size:15px}
+.factor .fb{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.factor .fb i{display:block;height:100%;background:var(--tomato)}
+.factor .fb i.g{background:var(--gold)}
+.factor b{text-align:right;font-family:Jua,sans-serif;font-weight:400;font-size:18px}
+.mults{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.errs{list-style:none;padding:0;margin:0 0 12px;color:var(--warn);font-size:14px}
+.errs li::before{content:"✕ "}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:48px;padding:10px 18px;border-radius:12px;background:var(--bg);border:2px solid var(--line);font-weight:700}
+.btn.main{background:var(--tomato);color:#fff;border-color:var(--tomato);flex:1 1 100%;font-size:18px}
+.btn.main[disabled]{opacity:.45;cursor:not-allowed}
+.btn.danger{color:var(--warn)}
+.pantry{display:flex;flex-wrap:wrap;gap:6px}
+.log{list-style:none;padding:0;margin:0;display:grid;gap:6px;font-size:14px;max-height:360px;overflow:auto}
+.log li{background:var(--tile);border-radius:10px;padding:8px 12px}
+.log li.settle{background:light-dark(#fff6d6,#3a3216)}
+.log li.bad{color:var(--warn)}
+.ov{position:fixed;inset:0;background:rgb(20 12 8/.55);display:grid;place-items:center;padding:16px;z-index:9;overflow:auto}
+.dlg{background:var(--bg);color:var(--ink);border-radius:20px;max-width:720px;width:100%;padding:clamp(18px,3vw,30px);box-shadow:0 20px 60px rgb(0 0 0/.35)}
+.dlg h2{font-size:32px}
+.dlg .lead{color:var(--mute);margin:6px 0 16px}
+.offers{display:grid;gap:10px}
+.offer{text-align:left;background:var(--tile);border-radius:14px;padding:12px 14px;border:2px solid transparent;display:grid;gap:8px}
+.offer:hover{border-color:var(--tomato)}
+.offer .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mini{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border-radius:999px;padding:2px 10px 2px 2px;font-size:14px}
+.mini svg{width:26px;height:26px}
+.cov{display:grid;gap:6px;margin:12px 0}
+.cov .factor{grid-template-columns:4.5em minmax(0,1fr) 4em}
+.big{font-size:52px;color:var(--tomato)}
+.form{display:grid;gap:12px;margin:14px 0}
+.form label{display:grid;gap:4px;font-weight:500}
+.form select,.form input{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--tile);color:var(--ink)}
+.rules{color:var(--mute);font-size:14px;margin:0;padding-left:18px}
+footer{color:var(--mute);font-size:13px;text-align:center;padding:20px 16px 32px}
+@media(prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
+</style>
+</head>
+<body>
+<div id="app"><header class="band"><div class="top"><h1>밸런스 테이블</h1><span class="prog">불러오는 중…</span></div></header></div>
+<!--APP-->
+</body>
+</html>

@@ -1,12 +1,8 @@
-// data/cards.json·data/rules.json을 읽어 타입을 붙여 주는 곳. 규칙 숫자는 JSON에만 두고
+// data/cards.json·data/rules.json에 타입을 붙여 주는 곳. 규칙 숫자는 JSON에만 두고
 // 코드는 이 파일을 거쳐 읽게 해서, 밸런스 조정이 코드 수정 없이 끝나게 한다.
 
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { RAW_DATA } from './data.ts';
 import type { CardCatalog, CookMethod, IngredientCard, NutrientKey, SeasoningCard, CookwareCard } from './types.ts';
-
-const DATA_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'data');
 
 export interface MatchGroup {
   anyOf: string[];
@@ -117,12 +113,6 @@ export function buildGameData(catalog: CardCatalog, rules: Rules): GameData {
   };
 }
 
-export function loadGameData(dir: string = DATA_DIR): GameData {
-  const catalog = JSON.parse(readFileSync(join(dir, 'cards.json'), 'utf8')) as CardCatalog;
-  const rules = JSON.parse(readFileSync(join(dir, 'rules.json'), 'utf8')) as Rules;
-  return buildGameData(catalog, rules);
-}
-
-export function loadJson<T>(file: string): T {
-  return JSON.parse(readFileSync(join(DATA_DIR, file), 'utf8')) as T;
+export function loadGameData(): GameData {
+  return buildGameData(RAW_DATA.cards as unknown as CardCatalog, RAW_DATA.rules as unknown as Rules);
 }

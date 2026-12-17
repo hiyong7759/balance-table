@@ -4,7 +4,7 @@
 
 import type { DishResult, GameState } from '../types.ts';
 import type { GameData } from '../rules.ts';
-import { loadJson } from '../rules.ts';
+import { RAW_DATA } from '../data.ts';
 import { currentWeather } from '../engine.ts';
 import { freshnessState } from '../freshness.ts';
 
@@ -93,9 +93,8 @@ interface FallbackLines {
   alertLine: string[];
 }
 
-let cachedLines: FallbackLines | null = null;
 function fallbackLines(): FallbackLines {
-  return (cachedLines ??= loadJson<FallbackLines>('fallback-lines.json'));
+  return RAW_DATA.fallbackLines as FallbackLines;
 }
 
 // 같은 턴이면 같은 멘트가 나오도록 입력으로 고른다(난수 상태를 건드리지 않기 위해).

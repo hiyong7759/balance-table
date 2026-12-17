@@ -2,15 +2,17 @@
   "name": "balance-table",
   "private": true,
   "type": "module",
-  "description": "영양·맛 시너지 덱 빌딩 게임 프로토타입. 규칙은 data/*.json, 룰 엔진은 src/, 터미널로 실행한다",
+  "description": "영양·맛 시너지 덱 빌딩 게임 프로토타입. 규칙은 data/*.json, 룰 엔진은 src/, 터미널(npm run play)과 웹 화면(npm run build:web → dist/index.html)으로 실행한다",
   "scripts": {
     "play": "tsx src/cli.ts",
     "auto": "tsx src/cli.ts --auto",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --import tsx --test test/*.test.ts"
+    "test": "node --import tsx --test test/*.test.ts",
+    "build:web": "node scripts/build-web.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "esbuild": "^0.25.12",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   }

@@ -7,6 +7,7 @@
 
 ```
 npm install
+npm run build:web                              # 웹 화면 → dist/index.html (브라우저로 열면 바로 플레이)
 npm run play -- --weather preset:heatwave      # 직접 플레이(터미널)
 npm run auto -- --seed 1 --weather preset:mild --log   # 자동 플레이 + 끼니별 D-Day 로그
 npm test                                       # 테스트
@@ -39,3 +40,6 @@ npm test                                       # 테스트
 | `src/ai/` | AI 프롬프트, 응답 검사, 폴백, 연결 방법 |
 | `src/solver.ts` | 가능한 요리 전부 따지기(힌트·자동 플레이) |
 | `src/cli.ts` | 터미널 화면 |
+| `src/web/main.ts`, `web/index.html` | 웹 화면(같은 룰 엔진을 브라우저에서 실행) |
+| `scripts/build-web.mjs` | 웹 화면을 파일 하나로 묶기 |
+| `src/data.ts` | 규칙 JSON을 코드에 묶기(터미널·웹 공용) |

@@ -4,7 +4,7 @@
 
 import type { DayWeather } from './types.ts';
 import { Rng } from './rng.ts';
-import { loadJson } from './rules.ts';
+import { RAW_DATA } from './data.ts';
 
 export interface ForecastRequest {
   days: number;
@@ -163,11 +163,11 @@ export class PresetWeatherProvider implements WeatherProvider {
 }
 
 export function presetNames(): string[] {
-  return Object.keys(loadJson<PresetFile>('weather-presets.json').presets);
+  return Object.keys((RAW_DATA.weatherPresets as PresetFile).presets);
 }
 
 export function presetForecast(preset: string, req: Pick<ForecastRequest, 'days' | 'startDate'>): DayWeather[] {
-  const p = loadJson<PresetFile>('weather-presets.json').presets[preset];
+  const p = (RAW_DATA.weatherPresets as PresetFile).presets[preset];
   if (!p) throw new Error(`없는 날씨 프리셋: ${preset} (있는 것: ${presetNames().join(', ')})`);
   return Array.from({ length: req.days }, (_, i) => ({
     ...p.days[Math.min(i, p.days.length - 1)],
